@@ -399,6 +399,87 @@ test placement_trigger_tokens_preserved_in_cycle_accepted() {
   placement_ok(None, PlaceOrder, trigger_ref(), tx)
 }
 
+test placement_trigger_multi_asset_tokens_preserved_accepted() {
+  // E31 multi-asset: the trigger holds ADA plus TWO distinct token lines.
+  // Preservation is per-asset — both must be covered by adapter-address
+  // outputs. Guards that the aggregate check handles multi-asset triggers
+  // (not just the single-token case).
+  let tok_a = AssetKey { policy_id: #"aa11", asset_name: #"bb22" }
+  let tok_b = AssetKey { policy_id: #"cc33", asset_name: #"dd44" }
+  let trigger_with_tokens =
+    mk_input_at(
+      adapter_address(),
+      from_lovelace(trigger_lovelace)
+      |> add(tok_a.policy_id, tok_a.asset_name, 500)
+      |> add(tok_b.policy_id, tok_b.asset_name, 300),
+      None,
+      2,
+    )
+  let od = valid_order(swap_qty)
+  let tx = Transaction {
+    ..placeholder,
+    inputs: [
+      mk_input_at(vault_address(), from_lovelace(allow_ada), Some(VaultDatum.Allowance(base_allowance())), 0),
+      trigger_with_tokens,
+    ],
+    reference_inputs: [
+      mk_input_at(vault_address(), from_lovelace(cfg_ada), Some(VaultDatum.Config(base_config())), 1),
+    ],
+    outputs: [
+      mk_order_output(od, valid_order_value(swap_qty), False),
+      mk_output_at(
+        adapter_address(),
+        from_lovelace(trigger_lovelace)
+        |> add(tok_a.policy_id, tok_a.asset_name, 500)
+        |> add(tok_b.policy_id, tok_b.asset_name, 300),
+      ),
+    ],
+    extra_signatories: [agent],
+    validity_range: interval.between(1_000, 2_000),
+  }
+  placement_ok(None, PlaceOrder, trigger_ref(), tx)
+}
+
+test placement_trigger_multi_asset_one_leaked_refused() {
+  // E31 DISCRIMINATOR: same two-token trigger, but the replacement keeps
+  // only tok_a — tok_b leaks to an unrelated address. A check that only
+  // validated the first asset (or a single aggregate) would accept this;
+  // the per-asset aggregate must REJECT.
+  let tok_a = AssetKey { policy_id: #"aa11", asset_name: #"bb22" }
+  let tok_b = AssetKey { policy_id: #"cc33", asset_name: #"dd44" }
+  let trigger_with_tokens =
+    mk_input_at(
+      adapter_address(),
+      from_lovelace(trigger_lovelace)
+      |> add(tok_a.policy_id, tok_a.asset_name, 500)
+      |> add(tok_b.policy_id, tok_b.asset_name, 300),
+      None,
+      2,
+    )
+  let od = valid_order(swap_qty)
+  let tx = Transaction {
+    ..placeholder,
+    inputs: [
+      mk_input_at(vault_address(), from_lovelace(allow_ada), Some(VaultDatum.Allowance(base_allowance())), 0),
+      trigger_with_tokens,
+    ],
+    reference_inputs: [
+      mk_input_at(vault_address(), from_lovelace(cfg_ada), Some(VaultDatum.Config(base_config())), 1),
+    ],
+    outputs: [
+      mk_order_output(od, valid_order_value(swap_qty), False),
+      mk_output_at(
+        adapter_address(),
+        from_lovelace(trigger_lovelace) |> add(tok_a.policy_id, tok_a.asset_name, 500),
+      ),
+      mk_output_at(from_verification_key(#"99"), from_asset(tok_b.policy_id, tok_b.asset_name, 300)),
+    ],
+    extra_signatories: [agent],
+    validity_range: interval.between(1_000, 2_000),
+  }
+  placement_ok(None, PlaceOrder, trigger_ref(), tx) == False
+}
+
 // ================================================================= canceller (R2, E2)
 
 test placement_wrong_canceller_signature() {

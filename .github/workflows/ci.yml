@@ -19,7 +19,7 @@ jobs:
       - name: Install
         run: npm install
 
-      - name: Contracts (aiken check — 106 tests)
+      - name: Contracts (aiken check — 108 tests)
         run: npm run contracts:check
 
       - name: Contracts build (blueprint)

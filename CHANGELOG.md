@@ -2,6 +2,29 @@
 
 All notable changes to this project. Format follows Keep-a-Changelog; the repo history is part of the audit trail.
 
+## [0.3.13] — 2026-12-20 (E31 multi-asset regression coverage)
+
+Test-coverage + docs only — no product-code changes (`minswap_rules.ak` is byte-identical to 0.3.12).
+
+- **E31 multi-asset regressions** (`contracts/lib/minswap_rules.test.ak`): the
+  trigger-token-preservation aggregate (`all_trigger_assets_preserved`) was
+  only exercised with a SINGLE token. Added two tests over a two-token
+  trigger (ADA + tokA + tokB): full preservation accepted (positive
+  control) and one-token-leaked-to-a-foreign-address refused (discriminator).
+  **Mutation-proven**: replacing the per-asset recursion with a
+  first-asset-only check flips exactly
+  `placement_trigger_multi_asset_one_leaked_refused` red (108 checks, 1
+  error); restoring it returns 108/108 green with a byte-identical file.
+  Closes the E31 coverage gap noted in `docs/THREAT_MODEL.md`.
+- Counts: adapter 33→**35**, contracts 106→**108**, grand total 221→**223**
+  (TS unchanged at 115). Docs synced: README, AGENTS, CONTRIBUTING,
+  AUDIT_SCOPE, RFP-OUTLINE, THREAT_MODEL (E31 row), ci.yml step name.
+- AGENTS.md: new toolchain gotcha — a stale global `aiken` (observed:
+  `~/.aiken/bin` v1.1.19 shadowing the pinned 1.1.24 on PATH) fails
+  `aiken check` with a silent exit 1; npm scripts resolve the pinned
+  workspace binary, direct invocations must check `aiken --version`.
+- Version 0.3.12 → 0.3.13.
+
 ## [0.3.12] — 2026-12-20 (local verify == CI; crash-resistance + corruption hardening)
 
 No product-code changes — build/test/docs hardening only.
