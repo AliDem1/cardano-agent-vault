@@ -22,8 +22,10 @@ use types.{
 }
 use minswap_rules.{placement_ok}
 use minswap_types.{
-  EODNoDatum, MAsset, MOrderDatum, OAMSignature, OAMWithdrawScript, PlaceOrder,
-  SAOAll, SAOSpecificAmount, StopLoss, SwapExactIn,
+  DAOAll, DAOSpecificAmount, Deposit, Donation, EODNoDatum, MAsset, MOrderDatum, MOrderStep,
+  MSwapRouting, OAMSignature, OAMWithdrawScript, OCO, PartialSwap, PlaceOrder, SAOAll,
+  SAOSpecificAmount, StopLoss, SwapExactIn, SwapExactOut, SwapMultiRouting, WAOAll,
+  WAOSpecificAmount, Withdraw, WithdrawImbalance, ZapOut,
 }
 
 // ================================================================= fixtures
@@ -236,6 +238,45 @@ fn run_with(order: MOrderDatum, value: Value) -> Bool {
 }
 
 // ================================================================= wire round-trip
+
+/// OQ-2 readiness: EVERY OrderStep variant must survive serialise →
+/// deserialise → typed expect with field-identical equality. A mirror typo
+/// here would silently mis-decode real Minswap datums (E19/OQ-2 class).
+fn step_roundtrips(s: MOrderStep) -> Bool {
+  when deserialise(serialise(s)) is {
+    Some(d) -> {
+      expect decoded: MOrderStep = d
+      decoded == s
+    }
+    None -> False
+  }
+}
+
+test order_step_variants_all_roundtrip() {
+  let sao = SAOSpecificAmount { swap_amount: 100 }
+  let sao_all = SAOAll { deducted_amount: 0 }
+  let dao = DAOSpecificAmount { deposit_amount_a: 1, deposit_amount_b: 2 }
+  let dao_all = DAOAll { deducted_amount_a: 3, deducted_amount_b: 4 }
+  let wao = WAOSpecificAmount { withdrawal_lp_amount: 5 }
+  let wao_all = WAOAll { deducted_amount_lp: 6 }
+  let routing = MSwapRouting {
+    lp_asset: MAsset { policy_id: #"0a11c3", asset_name: #"0bee" },
+    a_to_b_direction: True,
+  }
+  step_roundtrips(SwapExactIn { a_to_b_direction: True, swap_amount_option: sao, minimum_receive: 1, killable: True }) &&
+  step_roundtrips(StopLoss { a_to_b_direction: False, swap_amount_option: sao_all, stop_loss_receive: 2 }) &&
+  step_roundtrips(OCO { a_to_b_direction: True, swap_amount_option: sao, minimum_receive: 3, stop_loss_receive: 4, killable: True }) &&
+  step_roundtrips(SwapExactOut { a_to_b_direction: False, maximum_swap_amount_option: sao_all, expected_receive: 5, killable: False }) &&
+  step_roundtrips(Deposit { deposit_amount_option: dao, minimum_lp: 6, killable: True }) &&
+  step_roundtrips(Deposit { deposit_amount_option: dao_all, minimum_lp: 7, killable: False }) &&
+  step_roundtrips(Withdraw { withdrawal_amount_option: wao, minimum_asset_a: 8, minimum_asset_b: 9, killable: True }) &&
+  step_roundtrips(Withdraw { withdrawal_amount_option: wao_all, minimum_asset_a: 10, minimum_asset_b: 11, killable: False }) &&
+  step_roundtrips(ZapOut { a_to_b_direction: True, withdrawal_amount_option: wao, minimum_receive: 12, killable: True }) &&
+  step_roundtrips(PartialSwap { a_to_b_direction: False, total_swap_amount: 13, io_ratio_numerator: 1, io_ratio_denominator: 2, hops: 3, minimum_swap_amount_required: 14, max_batcher_fee_each_time: 15 }) &&
+  step_roundtrips(WithdrawImbalance { withdrawal_amount_option: wao, ratio_asset_a: 16, ratio_asset_b: 17, minimum_asset_a: 18, killable: True }) &&
+  step_roundtrips(SwapMultiRouting { routings: [routing], swap_amount_option: sao, minimum_receive: 19 }) &&
+  step_roundtrips(Donation)
+}
 
 test order_datum_roundtrip() {
   let od = valid_order(swap_qty)

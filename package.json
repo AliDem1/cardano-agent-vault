@@ -1,6 +1,6 @@
 {
   "name": "cardano-agent-vault",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "On-chain bounded-permission vaults for AI agents doing DeFi on Cardano — caps, allowlists and kill switches enforced by the ledger, not a server. Never holds owner keys.",
   "type": "module",
   "license": "MIT",
@@ -26,7 +26,7 @@
     "x402"
   ],
   "engines": {
-    "node": ">=20.8.0"
+    "node": ">=22.0.0"
   },
   "workspaces": [
     "sdk",
@@ -47,6 +47,6 @@
     "@aiken-lang/aiken": "1.1.24",
     "@types/node": "^22.10.0",
     "tsx": "^4.23.16",
-    "typescript": "^5.5.0"
+    "typescript": "^7.1.2"
   }
 }

@@ -5,6 +5,12 @@
  * OFFLINE surfaces of the vault: blueprint info, limit checks, order
  * building, datum encoding.
  *
+ * API: the SDK's high-level `McpServer` + `registerTool` (the current
+ * recommended surface — the low-level `Server` class is @deprecated in
+ * SDK ≥1.32). Input schemas are zod (first validation layer, typed for
+ * agent discovery); `sdk/jsonio` remains the enforcement layer (strict
+ * wire-format validation — both must pass).
+ *
  * Safety posture (SPEC §7.3):
  *  - The server NEVER enforces — the chain enforces. These tools are
  *    advisory/UX: agents check before building, builders encode, humans
@@ -18,12 +24,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import {
-  CallToolRequestSchema,
-  ListToolsRequestSchema,
-} from "@modelcontextprotocol/sdk/types.js";
+import { z } from "zod";
 
 import {
   InputError,
@@ -42,77 +45,6 @@ import {
   swapExactInDelta,
   toHex,
 } from "cardano-agent-vault-sdk";
-
-const TOOLS = [
-  {
-    name: "cav_blueprint_info",
-    description:
-      "Compiled validator script hashes (vault + Minswap adapter) from the Aiken blueprint. Read-only, offline.",
-    inputSchema: {
-      type: "object",
-      properties: { blueprintPath: { type: "string", description: "Optional path to plutus.json" } },
-    },
-  },
-  {
-    name: "cav_check_limits",
-    description:
-      "Offline limit check of a proposed spend against an allowance (mirrors the on-chain rules). Returns findings; empty = pass. Advisory only — the validator is the enforcer.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        allowance: { type: "object", description: "AllowanceDatum JSON (hex bytes, decimal strings)" },
-        config: { type: "object", description: "ConfigDatum JSON" },
-        outflows: {
-          type: "object",
-          description: 'Map {"<policyHex>.<nameHex>": "<decimal>"} — ADA key is "."',
-        },
-        fee: { type: "string", description: "Tx fee (lovelace, decimal string)" },
-        validityStart: { type: "string" },
-        validityEnd: { type: "string" },
-      },
-      required: ["allowance", "config"],
-    },
-  },
-  {
-    name: "cav_build_order",
-    description:
-      "Build a Slice-1-legal Minswap SwapExactIn order datum (offline). Returns CBOR hex + human summary + formula-computed minimum_receive when reserves are given.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        poolPolicy: { type: "string" },
-        poolName: { type: "string" },
-        amount: { type: "string", description: "Exact swap-in amount (decimal string); omit with useAll" },
-        useAll: { type: "boolean" },
-        minReceive: { type: "string" },
-        reservesIn: { type: "string" },
-        reservesOut: { type: "string" },
-        feeNum: { type: "string", description: "Pool fee numerator (default 30)" },
-        feeDen: { type: "string", description: "Pool fee denominator (default 10000)" },
-        direction: { type: "string", enum: ["a2b", "b2a"], description: "Default a2b" },
-        canceller: { type: "string", description: "Adapter script hash (hex)" },
-        vaultScript: { type: "string", description: "Vault script hash (hex)" },
-        maxBatcherFee: { type: "string" },
-        expiry: { type: "string" },
-        maxTip: { type: "string" },
-      },
-      required: ["poolPolicy", "poolName", "canceller", "vaultScript", "maxBatcherFee", "expiry", "maxTip"],
-    },
-  },
-  {
-    name: "cav_encode_datum",
-    description:
-      "Encode a datum/redeemer JSON fixture to CBOR hex (Aiken convention — wire-vector proven against the on-chain deserializer).",
-    inputSchema: {
-      type: "object",
-      properties: {
-        type: { type: "string", enum: ["allowance", "config", "redeemer"] },
-        json: { type: "object" },
-      },
-      required: ["type", "json"],
-    },
-  },
-] as const;
 
 function findBlueprint(explicit?: string): string {
   if (explicit && existsSync(explicit)) return explicit;
@@ -144,20 +76,29 @@ function pkgVersion(): string {
   }
 }
 
-export function createServer(): Server {
-  const server = new Server(
+export function createServer(): McpServer {
+  const server = new McpServer(
     { name: "cardano-agent-vault", version: pkgVersion() },
     { capabilities: { tools: {} } },
   );
 
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: [...TOOLS] }));
+  // Tool errors are returned as a stable JSON envelope ({ok:false,error})
+  // with isError:true — agents parse the envelope, never a crash. The SDK's
+  // own error backstop covers unexpected throws (schema-level rejections
+  // surface as isError with the zod message).
 
-  server.setRequestHandler(CallToolRequestSchema, async (request) => {
-    const { name, arguments: args } = request.params;
-    const a = (args ?? {}) as Record<string, string | boolean | object | undefined>;
-    try {
-      if (name === "cav_blueprint_info") {
-        const path = findBlueprint(typeof a.blueprintPath === "string" ? a.blueprintPath : undefined);
+  server.registerTool(
+    "cav_blueprint_info",
+    {
+      description:
+        "Compiled validator script hashes (vault + Minswap adapter) from the Aiken blueprint. Read-only, offline.",
+      inputSchema: {
+        blueprintPath: z.string().optional().describe("Optional path to plutus.json"),
+      },
+    },
+    async (args) => {
+      try {
+        const path = findBlueprint(args.blueprintPath);
         const bp = JSON.parse(readFileSync(path, "utf8")) as {
           preamble?: { title?: string; version?: string };
           validators?: Array<{ title: string; hash: string }>;
@@ -173,15 +114,39 @@ export function createServer(): Server {
           project: bp.preamble?.title ?? null,
           scripts: [...byHash.entries()].map(([hash, handlers]) => ({ hash, handlers })),
         });
+      } catch (e) {
+        return toolError(e);
       }
+    },
+  );
 
-      if (name === "cav_check_limits") {
-        const allowance = allowanceFromJson(a.allowance);
-        const config = configFromJson(a.config);
-        const outflows = a.outflows ? outflowsFromJson(a.outflows) : new Map<string, bigint>();
-        const fee = a.fee !== undefined ? BigInt(String(a.fee)) : 0n;
-        const start = a.validityStart !== undefined ? BigInt(String(a.validityStart)) : allowance.windowStart;
-        const end = a.validityEnd !== undefined ? BigInt(String(a.validityEnd)) : allowance.windowEnd;
+  server.registerTool(
+    "cav_check_limits",
+    {
+      description:
+        "Offline limit check of a proposed spend against an allowance (mirrors the on-chain rules). Returns findings; empty = pass. Advisory only — the validator is the enforcer.",
+      inputSchema: {
+        allowance: z
+          .record(z.string(), z.unknown())
+          .describe("AllowanceDatum JSON (hex bytes, decimal strings, configRef pin)"),
+        config: z.record(z.string(), z.unknown()).describe("ConfigDatum JSON"),
+        outflows: z
+          .record(z.string(), z.string())
+          .optional()
+          .describe('Map {"<policyHex>.<nameHex>": "<decimal>"} — ADA key is "."'),
+        fee: z.string().optional().describe("Tx fee (lovelace, decimal string)"),
+        validityStart: z.string().optional(),
+        validityEnd: z.string().optional(),
+      },
+    },
+    async (args) => {
+      try {
+        const allowance = allowanceFromJson(args.allowance);
+        const config = configFromJson(args.config);
+        const outflows = args.outflows ? outflowsFromJson(args.outflows) : new Map<string, bigint>();
+        const fee = args.fee !== undefined ? BigInt(args.fee) : 0n;
+        const start = args.validityStart !== undefined ? BigInt(args.validityStart) : allowance.windowStart;
+        const end = args.validityEnd !== undefined ? BigInt(args.validityEnd) : allowance.windowEnd;
         const findings = checkAgentSpend(allowance, config, {
           outflows,
           fee,
@@ -189,44 +154,66 @@ export function createServer(): Server {
           validityEnd: end,
         });
         return json({ ok: findings.length === 0, findings });
+      } catch (e) {
+        return toolError(e);
       }
+    },
+  );
 
-      if (name === "cav_build_order") {
-        const s = (k: string): string | undefined => (a[k] !== undefined ? String(a[k]) : undefined);
-        const useAll = a.useAll === true;
-        const amount = s("amount");
-        if (!useAll && amount === undefined) throw new InputError("provide amount or useAll:true");
-        let minimumReceive = s("minReceive") !== undefined ? BigInt(s("minReceive")!) : 0n;
+  server.registerTool(
+    "cav_build_order",
+    {
+      description:
+        "Build a Slice-1-legal Minswap SwapExactIn order datum (offline). Returns CBOR hex + human summary + formula-computed minimum_receive when reserves are given.",
+      inputSchema: {
+        poolPolicy: z.string().describe("Pool lp_asset policy id (hex)"),
+        poolName: z.string().describe("Pool lp_asset name (hex)"),
+        amount: z.string().optional().describe("Exact swap-in amount (decimal string); omit with useAll"),
+        useAll: z.boolean().optional().describe("Swap all carried amount (SAOAll)"),
+        minReceive: z.string().optional(),
+        reservesIn: z.string().optional(),
+        reservesOut: z.string().optional(),
+        feeNum: z.string().optional().describe("Pool fee numerator (default 30)"),
+        feeDen: z.string().optional().describe("Pool fee denominator (default 10000)"),
+        direction: z.enum(["a2b", "b2a"]).optional().describe("Default a2b"),
+        canceller: z.string().describe("Adapter script hash (hex)"),
+        vaultScript: z.string().describe("Vault script hash (hex)"),
+        maxBatcherFee: z.string(),
+        expiry: z.string(),
+        maxTip: z.string(),
+      },
+    },
+    async (args) => {
+      try {
+        const useAll = args.useAll === true;
+        if (!useAll && args.amount === undefined) throw new InputError("provide amount or useAll:true");
+        let minimumReceive = args.minReceive !== undefined ? BigInt(args.minReceive) : 0n;
         let formulaUsed = false;
         if (
-          s("minReceive") === undefined &&
-          s("reservesIn") !== undefined &&
-          s("reservesOut") !== undefined &&
+          args.minReceive === undefined &&
+          args.reservesIn !== undefined &&
+          args.reservesOut !== undefined &&
           !useAll
         ) {
           minimumReceive = swapExactInDelta(
-            BigInt(s("reservesIn")!),
-            BigInt(s("reservesOut")!),
-            BigInt(s("feeNum") ?? "30"),
-            BigInt(s("feeDen") ?? "10000"),
-            BigInt(amount!),
+            BigInt(args.reservesIn),
+            BigInt(args.reservesOut),
+            BigInt(args.feeNum ?? "30"),
+            BigInt(args.feeDen ?? "10000"),
+            BigInt(args.amount as string),
           );
           formulaUsed = true;
         }
-        const direction = s("direction") ?? "a2b";
-        if (direction !== "a2b" && direction !== "b2a") {
-          throw new InputError(`direction: expected a2b|b2a, got ${JSON.stringify(direction)}`);
-        }
         const order = buildSwapExactInOrder({
-          pool: { policyId: fromHex(s("poolPolicy")!), assetName: fromHex(s("poolName")!) },
-          aToBDirection: direction === "a2b",
-          swapAmount: useAll ? null : BigInt(amount!),
+          pool: { policyId: fromHex(args.poolPolicy), assetName: fromHex(args.poolName) },
+          aToBDirection: (args.direction ?? "a2b") === "a2b",
+          swapAmount: useAll ? null : BigInt(args.amount as string),
           minimumReceive,
-          cancellerScript: fromHex(s("canceller")!),
-          vaultAddress: scriptAddress(fromHex(s("vaultScript")!)),
-          maxBatcherFee: BigInt(s("maxBatcherFee")!),
-          expiry: BigInt(s("expiry")!),
-          maxCancelTip: BigInt(s("maxTip")!),
+          cancellerScript: fromHex(args.canceller),
+          vaultAddress: scriptAddress(fromHex(args.vaultScript)),
+          maxBatcherFee: BigInt(args.maxBatcherFee),
+          expiry: BigInt(args.expiry),
+          maxCancelTip: BigInt(args.maxTip),
         });
         const hex = toHex(encode(encodeOrderDatumCbor(order)));
         return json({
@@ -235,42 +222,57 @@ export function createServer(): Server {
           datumBytes: hex.length / 2,
           minimumReceive: minimumReceive.toString(),
           minimumReceiveFromFormula: formulaUsed,
+          ...(minimumReceive === 0n && !formulaUsed
+            ? { warning: "minimum_receive = 0 — the order carries NO slippage floor (threat E4)" }
+            : {}),
         });
+      } catch (e) {
+        return toolError(e);
       }
+    },
+  );
 
-      if (name === "cav_encode_datum") {
-        const type = String(a.type);
-        const j = a.json;
-        if (type === "allowance") {
-          const hex = toHex(encode(encodeVaultDatumCbor({ kind: "Allowance", allowance: allowanceFromJson(j) })));
+  server.registerTool(
+    "cav_encode_datum",
+    {
+      description:
+        "Encode a datum/redeemer JSON fixture to CBOR hex (Aiken convention — wire-vector proven against the on-chain deserializer).",
+      inputSchema: {
+        type: z.enum(["allowance", "config", "redeemer"]),
+        json: z.record(z.string(), z.unknown()).describe("Datum/redeemer JSON fixture"),
+      },
+    },
+    async (args) => {
+      try {
+        if (args.type === "allowance") {
+          const hex = toHex(encode(encodeVaultDatumCbor({ kind: "Allowance", allowance: allowanceFromJson(args.json) })));
           return json({ kind: "VaultDatum.Allowance", hex, bytes: hex.length / 2 });
         }
-        if (type === "config") {
-          const hex = toHex(encode(encodeVaultDatumCbor({ kind: "Config", config: configFromJson(j) })));
+        if (args.type === "config") {
+          const hex = toHex(encode(encodeVaultDatumCbor({ kind: "Config", config: configFromJson(args.json) })));
           return json({ kind: "VaultDatum.Config", hex, bytes: hex.length / 2 });
         }
-        if (type === "redeemer") {
-          const hex = toHex(encode(encodeVaultRedeemerCbor(redeemerFromJson(j))));
-          return json({ kind: "VaultRedeemer", hex, bytes: hex.length / 2 });
-        }
-        throw new InputError(`unknown type ${type} (allowance|config|redeemer)`);
+        const hex = toHex(encode(encodeVaultRedeemerCbor(redeemerFromJson(args.json))));
+        return json({ kind: "VaultRedeemer", hex, bytes: hex.length / 2 });
+      } catch (e) {
+        return toolError(e);
       }
-
-      throw new InputError(`unknown tool ${name}`);
-    } catch (e) {
-      const message = e instanceof Error ? e.message : String(e);
-      return {
-        content: [{ type: "text", text: JSON.stringify({ ok: false, error: message }) }],
-        isError: true,
-      };
-    }
-  });
+    },
+  );
 
   return server;
 }
 
 function json(obj: unknown) {
   return { content: [{ type: "text" as const, text: JSON.stringify(obj, null, 2) }] };
+}
+
+function toolError(e: unknown) {
+  const message = e instanceof Error ? e.message : String(e);
+  return {
+    content: [{ type: "text" as const, text: JSON.stringify({ ok: false, error: message }) }],
+    isError: true as const,
+  };
 }
 
 // Start with stdio when run directly.

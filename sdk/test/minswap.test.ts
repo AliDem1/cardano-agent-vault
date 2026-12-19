@@ -1,15 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { cBool, cConstr, cInt, encode, fromHex, toHex } from "../src/cbor.js";
+import { cBool, cConstr, cInt, decode, encode, fromHex, toHex } from "../src/cbor.js";
 import {
   ADA_KEY,
   MAddress,
   MOrderDatum,
+  MOrderStep,
   assetKeyHex,
 } from "../src/index.js";
 import {
   buildSwapExactInOrder,
+  decOrderStepCbor,
   decodeAddressCbor,
   decodeOrderDatum,
   encOrderStepCbor,
@@ -89,6 +91,53 @@ test("OrderStep discriminant tags: SwapExactIn=0 (d879), PartialSwap=7 (d90500),
   assert.ok(toHex(encode(encOrderStepCbor(swapIn))).startsWith("d879"), "SwapExactIn = tag 121 (alt 0)");
   assert.ok(toHex(encode(encOrderStepCbor(partialSwap))).startsWith("d90500"), "PartialSwap = tag 1280 (alt 7)");
   assert.ok(toHex(encode(encOrderStepCbor({ kind: "Donation" as const }))).startsWith("d90503"), "Donation = tag 1283 (alt 10)");
+});
+
+// All 11 OrderStep variants × both amount-option sub-variants — the TS mirror
+// must encode/decode every shape Minswap can put on-chain (OQ-2 readiness:
+// real datums contain arbitrary variants; a silent mis-decode is the danger).
+const ALL_STEP_FIXTURES: MOrderStep[] = [
+  { kind: "SwapExactIn", aToBDirection: true, swapAmountOption: { kind: "SAOSpecificAmount", swapAmount: 100n }, minimumReceive: 1n, killable: true },
+  { kind: "StopLoss", aToBDirection: false, swapAmountOption: { kind: "SAOAll", deductedAmount: 0n }, stopLossReceive: 2n },
+  { kind: "OCO", aToBDirection: true, swapAmountOption: { kind: "SAOSpecificAmount", swapAmount: 3n }, minimumReceive: 4n, stopLossReceive: 5n, killable: true },
+  { kind: "SwapExactOut", aToBDirection: false, maximumSwapAmountOption: { kind: "SAOAll", deductedAmount: 6n }, expectedReceive: 7n, killable: false },
+  { kind: "Deposit", depositAmountOption: { kind: "DAOSpecificAmount", a: 8n, b: 9n }, minimumLp: 10n, killable: true },
+  { kind: "Deposit", depositAmountOption: { kind: "DAOAll", deductedA: 11n, deductedB: 12n }, minimumLp: 13n, killable: false },
+  { kind: "Withdraw", withdrawalAmountOption: { kind: "WAOSpecificAmount", lpAmount: 14n }, minimumAssetA: 15n, minimumAssetB: 16n, killable: true },
+  { kind: "Withdraw", withdrawalAmountOption: { kind: "WAOAll", deductedLp: 17n }, minimumAssetA: 18n, minimumAssetB: 19n, killable: false },
+  { kind: "ZapOut", aToBDirection: true, withdrawalAmountOption: { kind: "WAOSpecificAmount", lpAmount: 20n }, minimumReceive: 21n, killable: true },
+  { kind: "PartialSwap", aToBDirection: false, totalSwapAmount: 22n, ioRatioNumerator: 1n, ioRatioDenominator: 2n, hops: 3n, minimumSwapAmountRequired: 23n, maxBatcherFeeEachTime: 24n },
+  { kind: "WithdrawImbalance", withdrawalAmountOption: { kind: "WAOAll", deductedLp: 25n }, ratioAssetA: 26n, ratioAssetB: 27n, minimumAssetA: 28n, killable: true },
+  { kind: "SwapMultiRouting", routings: [{ lpAsset: POOL, aToBDirection: true }], swapAmountOption: { kind: "SAOSpecificAmount", swapAmount: 29n }, minimumReceive: 30n },
+  { kind: "Donation" },
+];
+
+test("all 11 OrderStep variants round-trip (TS mirror fidelity)", () => {
+  for (const s of ALL_STEP_FIXTURES) {
+    const decoded = decOrderStepCbor(decode(encode(encOrderStepCbor(s))));
+    assert.deepEqual(decoded, s, `variant ${s.kind}`);
+  }
+  assert.equal(ALL_STEP_FIXTURES.length, 13, "fixture set covers all 11 discriminants + option sub-variants");
+});
+
+test("OrderStep discriminant tags: all 11 (alt 0–6 → 121–127; alt 7–10 → 1280+)", () => {
+  const expectedTags = [
+    "d879", "d87a", "d87b", "d87c", "d87d", "d87e", "d87f", // alt 0–6
+    "d90500", "d90501", "d90502", "d90503", // alt 7–10
+  ];
+  const byDiscriminant = new Map<string, MOrderStep>();
+  for (const s of ALL_STEP_FIXTURES) if (!byDiscriminant.has(s.kind)) byDiscriminant.set(s.kind, s);
+  const order = [
+    "SwapExactIn", "StopLoss", "OCO", "SwapExactOut", "Deposit", "Withdraw", "ZapOut",
+    "PartialSwap", "WithdrawImbalance", "SwapMultiRouting", "Donation",
+  ];
+  assert.equal(order.length, 11);
+  order.forEach((kind, alt) => {
+    const s = byDiscriminant.get(kind);
+    assert.ok(s, `fixture missing for ${kind}`);
+    const hex = toHex(encode(encOrderStepCbor(s!)));
+    assert.ok(hex.startsWith(expectedTags[alt]), `${kind}: expected tag ${expectedTags[alt]}, got ${hex.slice(0, 6)}`);
+  });
 });
 
 test("expiry Option uses the AIKEN convention (Some=Constr0, None=Constr1)", () => {

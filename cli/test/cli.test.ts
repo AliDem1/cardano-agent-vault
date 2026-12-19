@@ -222,6 +222,16 @@ test("encode-datum: config → VaultDatum.Constr(0) (d879…)", () => {
   assert.ok(out.hex.startsWith("d879"), `expected d879 prefix, got ${out.hex.slice(0, 8)}`);
 });
 
+test("encode-datum: redeemer OwnerManage/UpdateConfig → d87b prefix (alt 2)", () => {
+  const r = run(["encode-datum", "--type", "redeemer", "--file", "redeemerFile", "--json"], {
+    redeemerFile: { kind: "OwnerManage", action: { kind: "UpdateConfig", config: CONFIG } },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.equal(out.kind, "VaultRedeemer");
+  assert.ok(out.hex.startsWith("d87b"), `expected d87b prefix (OwnerManage = Constr 2), got ${out.hex.slice(0, 8)}`);
+});
+
 // ---------------------------------------------------------------- keys generate
 
 test("keys generate: 0600 file, 28-byte vkey hash, valid hex", () => {
@@ -238,6 +248,17 @@ test("keys generate: 0600 file, 28-byte vkey hash, valid hex", () => {
     assert.equal(payload.algorithm, "ed25519");
     assert.match(payload.vkey, /^[0-9a-f]{64}$/);
     assert.match(payload.skey, /^[0-9a-f]{64}$/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("keys generate: role with path traversal → exit 2 (filename safety)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cav-keys-"));
+  try {
+    const r = run(["keys", "generate", "--role", "../../evil", "--out", dir, "--json"]);
+    assert.equal(r.status, 2);
+    assert.match(r.stderr, /--role must match/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

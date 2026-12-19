@@ -116,6 +116,12 @@ export function cOption(v: Cbor | null): Cbor {
 // ---------------------------------------------------------------- serializer
 
 function writeHead(out: number[], major: number, arg: bigint): void {
+  // CBOR's widest integer field is 8 bytes (max 2^64−1). The Plutus Data
+  // subset has no bignum form — anything wider is UNENCODABLE and must
+  // throw; silently truncating would corrupt caps/amounts (verified bug).
+  if (arg >= 0x10000000000000000n) {
+    throw new Error(`CBOR value out of range: ${arg} (≥ 2^64 is not encodable in the Plutus Data subset)`);
+  }
   const mt = major << 5;
   if (arg < 24n) {
     out.push(mt | Number(arg));
@@ -195,47 +201,62 @@ interface ParseResult {
   pos: number;
 }
 
-function parseHead(bytes: Uint8Array, pos: number): { major: number; arg: bigint; pos: number } {
+function parseHead(
+  bytes: Uint8Array,
+  pos: number,
+): { major: number; arg: bigint; ai: number; pos: number } {
   if (pos >= bytes.length) throw new Error("decode: unexpected end of input");
   const ib = bytes[pos];
   const major = ib >> 5;
   const ai = ib & 0x1f;
   let p = pos + 1;
+  const need = (n: number): void => {
+    if (p + n > bytes.length) throw new Error("decode: truncated input (header runs past end)");
+  };
   let arg: bigint;
   if (ai < 24) {
     arg = BigInt(ai);
   } else if (ai === 24) {
+    need(1);
     arg = BigInt(bytes[p]);
     p += 1;
   } else if (ai === 25) {
+    need(2);
     arg = BigInt((bytes[p] << 8) | bytes[p + 1]);
     p += 2;
   } else if (ai === 26) {
+    need(4);
     arg = 0n;
     for (let i = 0; i < 4; i++) arg = (arg << 8n) | BigInt(bytes[p + i]);
     p += 4;
   } else if (ai === 27) {
+    need(8);
     arg = 0n;
     for (let i = 0; i < 8; i++) arg = (arg << 8n) | BigInt(bytes[p + i]);
     p += 8;
   } else if (ai === 31) {
-    // indefinite-length marker — callers (major 4) handle it
-    arg = 31n;
+    // Indefinite-length marker. Callers MUST branch on `ai`, NOT on `arg`:
+    // collapsing this to arg=31n once conflated it with a legitimate
+    // 1-byte length of 31 (ai=24, value=31) — a verified fuzz bug that
+    // rejected every 31-byte bytestring.
+    arg = 0n;
   } else {
     throw new Error(`decode: reserved additional info ${ai}`);
   }
-  return { major, arg, pos: p };
+  return { major, arg, ai, pos: p };
 }
 
 function parseCbor(bytes: Uint8Array, pos: number): ParseResult {
-  const { major, arg, pos: p0 } = parseHead(bytes, pos);
+  const { major, arg, ai, pos: p0 } = parseHead(bytes, pos);
   switch (major) {
     case 0:
+      if (ai === 31) throw new Error("decode: break code is not a valid integer here");
       return { value: { t: "int", v: arg }, pos: p0 };
     case 1:
+      if (ai === 31) throw new Error("decode: break code is not a valid integer here");
       return { value: { t: "int", v: -1n - arg }, pos: p0 };
     case 2: {
-      if (arg === 31n) throw new Error("decode: indefinite-length bytes not supported");
+      if (ai === 31) throw new Error("decode: indefinite-length bytes not supported");
       const v = bytes.slice(p0, p0 + Number(arg));
       if (v.length !== Number(arg)) throw new Error("decode: truncated bytes");
       return { value: { t: "bytes", v }, pos: p0 + Number(arg) };
@@ -248,7 +269,7 @@ function parseCbor(bytes: Uint8Array, pos: number): ParseResult {
       );
     }
     case 4: {
-      if (arg === 31n) {
+      if (ai === 31) {
         // indefinite array
         const items: Cbor[] = [];
         let p = p0;
@@ -270,6 +291,7 @@ function parseCbor(bytes: Uint8Array, pos: number): ParseResult {
       return { value: { t: "list", items, indefinite: false }, pos: p };
     }
     case 6: {
+      if (ai === 31) throw new Error("decode: tags do not use indefinite-length markers");
       const content = parseCbor(bytes, p0);
       return { value: { t: "tag", tag: Number(arg), content: content.value }, pos: content.pos };
     }

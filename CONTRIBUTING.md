@@ -3,7 +3,7 @@
 ## Setup
 
 ```bash
-npm install
+npm install                 # Node >= 22 required (engines)
 npm run contracts:build     # Aiken blueprint (requires the pinned aiken via devDependency)
 npm run verify              # everything CI runs
 ```
@@ -33,7 +33,7 @@ Read [AGENTS.md](AGENTS.md) first — it holds the encoding invariants that are 
 
 ## Pre-PR checklist
 
-- [ ] `npm run verify` green (contracts 83 · sdk 50 · cli 15 · mcp 8 · signer 5 — or more)
+- [ ] `npm run verify` green (contracts 84 · sdk 62 · cli 17 · mcp 8 · signer 6 — or more)
 - [ ] Wire vectors regenerated + no diff (or intentional diff documented)
 - [ ] New threat edges recorded in `docs/THREAT_MODEL.md` with a test-or-reason disposition
 - [ ] Docs updated (SPEC/AGENTS/README as relevant)

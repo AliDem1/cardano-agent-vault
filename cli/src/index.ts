@@ -144,6 +144,11 @@ program
       // Ed25519 raw keys are the final 32 bytes of the DER wrappers
       const vkeyRaw = spki.subarray(spki.length - 32);
       const skeyRaw = pkcs8.subarray(pkcs8.length - 32);
+      // Role becomes part of a filename — restrict to a safe charset so no
+      // value can escape the output directory ("../.." etc.).
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(opts.role)) {
+        fail(`--role must match [A-Za-z0-9_-]{1,64}, got ${JSON.stringify(opts.role)}`);
+      }
       const vkeyHash = blake.blake2b(vkeyRaw, undefined, 28); // BLAKE2b-224 (tx-doctor-verified convention)
       const outDir = resolve(opts.out);
       if (!existsSync(outDir)) mkdirSync(outDir, { recursive: true });

@@ -2,6 +2,26 @@
 
 All notable changes to this project. Format follows Keep-a-Changelog; the repo history is part of the audit trail.
 
+## [0.3.0] — 2026-12-19 (latest toolchain/APIs + two codec bugs caught by fuzzing)
+
+### Bug fixes (found by the new fuzz/boundary tests — verified, not assumed)
+- **CBOR encoder: integers ≥ 2^64 silently truncated.** `writeHead` wrote the 8-byte form and dropped high bits — `cInt(2^64)` encoded as `0` (verified: `1b0000000000000000`). The Plutus-Data CBOR subset has no bignum form; out-of-range values now **throw** instead of corrupting caps/amounts.
+- **CBOR decoder: `ai=24,value=31` conflated with the `ai=31` indefinite marker.** `parseHead` collapsed both to `arg=31n`, so EVERY 31-byte bytestring (`58 1f …`) was rejected as "indefinite-length bytes", and a definite 31-item array could misparse as indefinite. `parseHead` now passes `ai` through explicitly; truncated headers get clean errors. Found by the deterministic 500-tree fuzz — no existing fixture happened to be exactly 31 bytes.
+- **Key-file role sanitization** (CLI `keys generate --role`, signer `saveKeyPair`): role becomes part of a filename — now validated `[A-Za-z0-9_-]{1,64}` (path-escape hygiene).
+
+### Latest toolchain & APIs (all version-checked against the registry, 2026-12-19)
+- **TypeScript 5.9.3 → 7.1.2** (current `latest` dist-tag; full typecheck/build/test verification before adoption).
+- **MCP server migrated off the deprecated `Server` class** (marked `@deprecated` in SDK ≥1.32) **to the current `McpServer` + `registerTool` high-level API**, with zod 4 input schemas as a first validation layer (jsonio remains the enforcement layer). Tool names and JSON response contracts unchanged — all 8 MCP tests + stdio smoke re-verified.
+- **engines `>=20.8.0` → `>=22.0.0`** — Node 20 reached EOL (April 2026); CI already runs Node 22. `@types/node` stays at latest 22.x (matches the runtime).
+- **Dependency audit: runtime tree = 0 vulnerabilities** (`npm audit --omit=dev`, re-verified after every change). Dev tree carries 8 advisories, ALL under `@aiken-lang/aiken@1.1.24` (the current release): binary-download (axios) and in-repo file-op (glob/tar/cross-spawn/brace-expansion/minimatch) paths with no untrusted-input surface, never shipped. npm `overrides` were tested and proven ineffective for nested placements under npm 11.6.2 (lockfile ground truth, isolated repros) — deliberately NOT shipped as dead config; revisit when aiken ships updated deps or npm fixes nested-override resolution.
+- **Koios API v1 verified current** (OpenAPI spec v1.4.2; the official Cardano developer portal documents `/api/v1` for all three networks; live preprod `tip()` exercised through the provider).
+- Confirmed current: aiken 1.1.24 (npm latest), tsx 4.23.16, blakejs 1.2.1, commander 15.1.0, @modelcontextprotocol/sdk 1.32.3.
+
+### Test coverage expansion (161 → 177 total)
+- **SDK 50 → 62**: new jsonio suite (JSON↔domain identity round-trips, strict-rejection matrix, E30 pin validation), CBOR range/boundary/truncation/fuzz tests, **all-11-OrderStep-variant** encode→decode round-trips + discriminant-tag pins (OQ-2 readiness).
+- **Contracts 83 → 84**: all-11-OrderStep-variant `serialise → deserialise → typed expect` round-trip (mirror fidelity for every Minswap shape, both amount-option sub-variants).
+- **CLI 15 → 17**: role-traversal rejection, redeemer encoding. **Signer 5 → 6**: role validation.
+
 ## [0.2.0] — 2026-12-19 (production-standard review: E30 security fix + hardening)
 
 ### Security — E30 fixed (found during the production-standard review)

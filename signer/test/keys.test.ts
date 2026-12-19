@@ -50,6 +50,21 @@ test("save/load: 0600 file, integrity check passes", () => {
   }
 });
 
+test("saveKeyPair rejects roles that could escape the directory", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cav-signer-"));
+  try {
+    const pair = generateKeyPair();
+    for (const bad of ["../evil", "a/b", "", "role with spaces", "x".repeat(65)]) {
+      assert.throws(() => saveKeyPair(dir, bad, pair), /role must match/, `role ${JSON.stringify(bad)}`);
+    }
+    // a safe role still works
+    const file = saveKeyPair(dir, "operator-1", pair);
+    assert.ok(file.startsWith(dir));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("load rejects corrupt key file (hash mismatch)", () => {
   const dir = mkdtempSync(join(tmpdir(), "cav-signer-"));
   try {

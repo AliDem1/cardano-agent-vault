@@ -1,6 +1,6 @@
 {
   "name": "cardano-agent-vault-mcp",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "MCP server for cardano-agent-vault — budget checks, order proposals, in-bounds execution for AI agents (stdio, local)",
   "type": "module",
   "license": "MIT",
@@ -11,7 +11,7 @@
   },
   "keywords": ["cardano", "ai-agents", "mcp", "defi", "vault"],
   "engines": {
-    "node": ">=20.8.0"
+    "node": ">=22.0.0"
   },
   "main": "dist/server.js",
   "files": ["dist", "README.md"],
@@ -23,7 +23,8 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
-    "cardano-agent-vault-sdk": "*"
+    "cardano-agent-vault-sdk": "*",
+    "zod": "^4.0.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

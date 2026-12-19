@@ -37,8 +37,8 @@
 
 ## Evidence bundled with the code
 
-- **Contracts: 83/83 green** (`aiken check`): 43 vault (rule matrix incl. every deny path + E30 attack regressions), 29 adapter (placement matrix incl. crash-on-malformed via `fail` test + config pin), 7 encoding-convention pins, **4 TS↔Aiken wire vectors** (generated; drift-guarded in CI).
-- **TypeScript: 78/78 green** — sdk 50 (codec goldens vs Aiken vectors + CSL cross-checks, datum round-trips, limit matrix, builder/formula), cli 15 (exit codes + JSON contracts + input-validation regressions), mcp 8 (real-client handshake + validation regressions), signer 5 (key integrity).
+- **Contracts: 84/84 green** (`aiken check`): 43 vault (rule matrix incl. every deny path + E30 attack regressions), 30 adapter (placement matrix incl. crash-on-malformed via `fail` test + config pin + **all-11-OrderStep-variant mirror round-trip**), 7 encoding-convention pins, **4 TS↔Aiken wire vectors** (generated; drift-guarded in CI).
+- **TypeScript: 93/93 green** — sdk 62 (codec goldens vs Aiken vectors + CSL cross-checks, datum round-trips, limit matrix, builder/formula, jsonio round-trips, **fuzz/boundary/range codec tests**), cli 17 (exit codes + JSON contracts + input-validation regressions), mcp 8 (real-client handshake + validation regressions), signer 6 (key integrity + role validation).
 - Gate tests: `datum_constr_indices` (constr-index assumptions), `order_datum_roundtrip` (mirror encode/decode), wire vectors (TS bytes decode through the generated on-chain deserializer to field-identical values — allowance, config, full order datum, redeemer).
 - **Encoding ground truth** (docs/VERIFIED_API_FACTS.md): compact constr tags; Aiken Option inversion; **Bool = Constr(1/0,[]) — f4/f5 are never Plutus Data**; tuples-as-lists — all CSL-cross-verified.
 - Blueprint: `plutus.json` (gitignored; `aiken build` reproduces; hashes recorded in VERIFIED_API_FACTS.md).

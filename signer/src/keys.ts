@@ -97,6 +97,11 @@ export function verify(vkey: Uint8Array, message: Uint8Array, signature: Uint8Ar
 
 /** Save a keypair as 0600 JSON (never commit; agents must not read owner keys — there are none here). */
 export function saveKeyPair(dir: string, role: string, pair: RawKeyPair): string {
+  // Role becomes part of a filename — restrict to a safe charset so no value
+  // can escape the directory ("../.." etc.).
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(role)) {
+    throw new Error(`role must match [A-Za-z0-9_-]{1,64}, got ${JSON.stringify(role)}`);
+  }
   if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
   const file = resolve(dir, `cav-${role}-${randomBytes(4).toString("hex")}.json`);
   const payload: StoredKey = {

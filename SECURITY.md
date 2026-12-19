@@ -19,6 +19,7 @@ cardano-agent-vault is **fund-moving infrastructure**. Its security model is del
 - Wire compatibility with **real** Minswap datums is pending structural verification (OQ-2) against live mainnet/preprod example transactions; the encoder conventions themselves are CSL+Aiken-verified.
 - Allowance UTxOs are not yet token-authenticated (E23/E25 — fix lands Slice-3). No victim-fund impact; tooling-provenance impact only.
 - **E30 (planted config → forged owner authority) was found and fixed in 0.2.0** — every config-reading path authenticates the reference against the allowance's `config_ref` pin, with attack-regression tests. Consequence accepted for Slice-1: treasury-only owner transactions (no allowance anchor) fail closed until the Slice-3 beacon/token design.
+- **Dependency advisories — runtime tree is clean; dev tree is not (and cannot currently be fixed by us).** `npm audit --omit=dev` reports **0 vulnerabilities** for everything this project ships/runs. The dev toolchain tree carries advisories exclusively under `@aiken-lang/aiken@1.1.24` (the current release: axios binary-download path, glob/tar/cross-spawn/brace-expansion/minimatch in-repo file-op paths — no untrusted-input surface, never shipped). npm `overrides` were empirically proven ineffective for nested placements under npm 11.6.2, so no dead config is shipped; revisit when aiken updates its deps or npm fixes nested-override resolution.
 
 ## Reporting a vulnerability
 
@@ -32,5 +33,6 @@ cardano-agent-vault is **fund-moving infrastructure**. Its security model is del
 
 | Version | Status |
 |---|---|
-| 0.2.x | Pre-audit, offline-verified; E30 fixed. **Not for mainnet use.** |
+| 0.3.x | Pre-audit, offline-verified; E30 fixed; latest toolchain/APIs (TS 7, McpServer, Node ≥22). **Not for mainnet use.** |
+| 0.2.x | Pre-audit, offline-verified; E30 fixed. Superseded by 0.3.0 (toolchain/support-matrix change). **Not for mainnet use.** |
 | 0.1.x | Pre-audit, offline-verified. Superseded by 0.2.0 (datum schema change). **Not for mainnet use.** |
