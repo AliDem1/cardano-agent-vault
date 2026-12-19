@@ -1,0 +1,37 @@
+# CI — offline verification only (live/devnet/preprod suites run per milestone)
+
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install
+        run: npm install
+
+      - name: Contracts (aiken check — 78 tests)
+        run: npm run contracts:check
+
+      - name: Contracts build (blueprint)
+        run: npm run contracts:build
+
+      - name: Wire-vector drift guard (regenerate + diff)
+        run: |
+          node --import tsx sdk/scripts/gen-vectors.mts
+          git diff --exit-code contracts/lib/wire_vectors.test.ak
+
+      - name: Typecheck (all workspaces)
+        run: npm run typecheck --workspaces --if-present
+
+      - name: Tests (sdk · cli · mcp · signer)
+        run: npm test --workspaces --if-present

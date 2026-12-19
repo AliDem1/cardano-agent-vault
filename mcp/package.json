@@ -1,0 +1,25 @@
+{
+  "name": "cardano-agent-vault-mcp",
+  "version": "0.1.0",
+  "description": "MCP server for cardano-agent-vault — budget checks, order proposals, in-bounds execution for AI agents (stdio, local)",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.8.0"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "node --conditions=development --import tsx --test test/*.test.ts",
+    "dev": "node --conditions=development --import tsx src/server.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "cardano-agent-vault-sdk": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.23.16",
+    "typescript": "^5.5.0"
+  }
+}

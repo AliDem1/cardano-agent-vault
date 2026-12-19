@@ -1,0 +1,127 @@
+# VERIFIED API FACTS — Aiken 1.1.24 / stdlib v3.0.0
+
+All facts below were verified empirically on 2026-12-19 by compiling and running probes/tests in this repo (`contracts/`), or read from the pinned stdlib source (aiken-lang/stdlib @ v3.0.0). Nothing here is assumed. Toolchain: npm `@aiken-lang/aiken@1.1.24`, Node v22.19.0, macOS arm64.
+
+## Validator syntax (Aiken 1.1.24)
+
+- Named handlers: `spend`, `mint`, `withdraw`, `publish`, `vote`, `propose`, plus `else (ctx: ScriptContext)` for everything else.
+- Handler signatures (verified by compilation):
+  - `spend(datum: Option<T>, redeemer: R, input: OutputReference, self: Transaction)` — 4 args.
+  - `withdraw(redeemer: R, credential: Credential, self: Transaction)` — 3 args (credential = the withdrawing stake credential; for a script adapter this IS the adapter's own hash — no self-reference problem).
+  - `publish(redeemer: R, certificate: Certificate, self: Transaction)` — 3 args.
+  - `mint(rdmr: R, policy_id: PolicyId, transaction: Transaction)` — 3 args (per aiken-lang official example).
+- Typed datum/redeemer parameters are auto-deserialized from ledger `Data`; pattern matching on the typed enum works.
+- "Validators require at least 2 and at most 3 arguments" applies per handler; `spend` takes 4 (datum, redeemer, input-ref, self).
+
+## Data & decoding
+
+- Typed expects from `Data` work: `expect n: Int = d`, `expect bs: ByteArray = d`, `expect o: MyType = d` (custom types use the generated deserializer). A shape mismatch CRASHES — in a validator that is a rejection (deny-by-default behavior confirmed).
+- `unconstr_index(d: Data): Int` and `unconstr_fields(d: Data): List<Data>` builtins work on round-tripped datums. Constr indices pinned by test: `VaultDatum.Config = 0`, `VaultDatum.Allowance = 1` (declaration order).
+- Shape guards (constr index + field count) successfully skip foreign datums without crashing — the mechanism that lets order datums ride along in the same tx.
+- `transaction.find_input(inputs, ref)`, `transaction.placeholder` (empty Transaction for tests), record-update syntax `Transaction { ..placeholder, field: v }` all work.
+
+## CBOR encoding — GROUND TRUTH (CSL-verified 2026-12-19)
+
+Cross-checked Aiken's serializer against **CSL** (the ledger reference library, `@meshsdk/core-cst` `parseDatumCbor`) — this section is empirically settled, not assumed.
+
+### Compact constr tags (CSL-verified)
+
+Alternative 0–6 → CBOR tags **121–127**; alternative ≥7 → tag **1280+(alt−7)**. The tag itself carries the alternative — there is no separate alt element in the array. CSL `parseDatumCbor` results:
+
+| Bytes | CSL reading |
+|---|---|
+| `d8799f182aff` | Constr(**0**, [42]) — this is Aiken's `serialise(Some(42))` |
+| `d87a80` | Constr(**1**, []) — this is Aiken's `serialise(None)` |
+| `d87980` / `d8799fff` | Constr(0, []) — ledger-standard None |
+| `d87a9f182aff` | Constr(1, [42]) — ledger-standard Some(42) |
+| `182a` | int 42 |
+| `9f0102ff` | indefinite array [1,2] — **tuples serialize as lists** (the Gendo stuck-funds lesson, pinned) |
+
+### ⚠ The Option inversion (critical)
+
+**Aiken's Option convention is `Some = Constr(0, [x])`, `None = Constr(1, [])` — the REVERSE of the Haskell/Plutus-Tx ledger standard (`None = Constr(0)`, `Some = Constr(1)`).** Verified by four typed-expect probes (`contracts/lib/encoding.test.ak` history + CSL cross-checks):
+
+- Aiken-format bytes decode correctly through the typed deserializer (the on-chain path) ✅
+- Ledger-standard Option bytes (`d87980`, `d87a9f182aff`) are **rejected** by Aiken's typed deserializer ❌
+
+Consequences (all load-bearing):
+1. **The TS SDK encoder must emit Aiken-convention bytes** for any datum/redeemer containing an `Option`. (Slice-1 vault datums contain NO Options — only Minswap's `expiry_setting_opt` does, and that field is only ever decoded from Minswap-built datums.)
+2. **Minswap V2 is written in Aiken** → their order datums follow Aiken conventions → our mirror types decode them consistently. OQ-2 narrows to *structural* verification (field order/nesting) against real datums — still a mandatory preprod gate.
+3. **Aiken test fixtures are trustworthy**: `serialise → deserialise → typed expect` round-trips are exactly the format the validator accepts (f3/f4-style probes pass).
+4. User-defined enums (VaultDatum, OrderStep, OAM…) use declaration order in BOTH worlds (Config=0, Allowance=1 pinned by gate tests) — the inversion is Option-specific.
+
+### ⚠ Bool is Constr-encoded — NOT f4/f5 (critical, found 2026-12-19)
+
+Plutus Data **never uses CBOR simple values** for Bool. Verified three ways (Aiken `serialise` probes, Aiken `deserialise` rejection, CSL `parseDatumCbor`):
+
+| Value | Bytes | Meaning |
+|---|---|---|
+| `True` | `d87a80` | Constr(1, []) |
+| `False` | `d87980` | Constr(0, []) |
+| `f5` / `f4` | — | **rejected** by Aiken's `cbor.deserialise` (major type 7 unsupported) — never emit these |
+
+Consequences (all implemented + tested):
+1. The TS encoder (`sdk/src/cbor.ts` `cBool`) emits Constr forms; the decoder throws on major type 7.
+2. Aiken's `cbor.deserialise` (test helper) cannot read `f4`/`f5` — any hex vector containing them returns `None` (this silently broke three wire vectors until fixed).
+3. Bool ambiguity is resolved at the domain layer only (`boolOf` where the schema says Bool) — `Constr(0/1,[])` is also the Option None/Some shape elsewhere; context decides.
+
+### TS↔Aiken wire compatibility — PROVEN offline (wire_vectors.test.ak)
+
+Generated by `sdk/scripts/gen-vectors.mts` (drift-guarded): TS-encoded fixtures for AllowanceDatum, ConfigDatum, a full MOrderDatum (bools, Address, OAM, OrderStep, Option<(Int,Int)>, ExtraOrderDatum), and an OwnerManage/UpdateConfig redeemer are fed to Aiken's `deserialise` + the **generated typed deserializer (the on-chain decode path)** and asserted field-identical to Aiken-side fixtures. **4/4 green.** Remaining OQ-2 scope: structural check against REAL Minswap mainnet/preprod datums (field order/nesting from live txs) before preprod use.
+
+### Chain composition
+
+- `serialise_data(d: Data): ByteArray` composes with `deserialise(bytes): Option<Data>`; typed expects (`expect x: T = d`) work for Int, ByteArray, Bool, custom types, and crash on shape mismatch (= validator rejection — deny-by-default confirmed).
+- Golden vectors pinned by `encoding.test.ak`: int/None/Some/tuple/round-trip/serialise_data-chain/unconstr-index.
+
+## Types & stdlib (v3.0.0)
+
+- `Lovelace = Int`; `PolicyId = Hash<Blake2b_224, Script>`; `AssetName = ByteArray`; hashes behave as ByteArray (comparisons with `#"..."` literals compile).
+- **ADA in `Value` is the entry `(ada_policy_id, ada_asset_name)` = `("", "")`** — always use the stdlib constants, never hand-typed empties.
+- `Value` API verified: `from_lovelace`, `from_asset`, `add` (signed), `merge`, `negate`, `flatten → List<(PolicyId, AssetName, Int)>`, `quantity_of`, `lovelace_of`, `is_zero`, `zero`, `without_lovelace`.
+- `Credential = VerificationKey(VerificationKeyHash) | Script(ScriptHash)`; `PaymentCredential = Credential`; `Address { payment_credential, stake_credential: Option<StakeCredential> }`; `from_script(h)`, `from_verification_key(vk)`.
+- `Transaction` fields (on-chain view): inputs/reference_inputs are `Input { output_reference, output }` — **inputs carry resolved outputs (inline datums visible)**; outputs: `Output { address, value, datum: Datum, reference_script }`; `Datum = NoDatum | DatumHash | InlineDatum(Data)`; also fee, mint, certificates, withdrawals (`Pairs<Credential, Lovelace>`), validity_range, extra_signatories, redeemers, datums, id, votes, proposal_procedures, current_treasury_amount, treasury_donation.
+- **`extra_signatories` IS the signatory list** — `list.has(tx.extra_signatories, key_hash)` is the signature-check pattern (confirmed against 4+ independent real-world Aiken contracts: aiken-lang hello_world, CF developer-portal oracle, eUTxO-Fundamentals, orbistry/bullet).
+- `ValidityRange = Interval` with `IntervalBound { bound_type: NegativeInfinity | Finite(Int) | PositiveInfinity, is_inclusive }`; stdlib docs say POSIX ms — **unit question (slots vs ms) to be pinned by devnet probe (OQ-3)**; vault logic is unit-agnostic (datum stores the same unit the SDK writes).
+- `Pairs`/`Pair` are PRELUDE (no import); `Pairs` pattern-matches as a list (`[]`, `[x, ..rest]`).
+- **Prelude shadowing trap:** the prelude has its own `Value` type — ALWAYS `use cardano/assets.{Value, ...}` explicitly (cost us one compile cycle).
+- `list.*` verified: `has, filter, find_map, head, length, any, map, foldr`. `and { a, b }` block and `?` operator exist in stdlib usage.
+
+## Language gotchas (Aiken 1.1.24)
+
+- **No generics in fn signatures** — `fn f<A>(...)` is a parse error. Use concrete types.
+- **`<>` is NOT ByteArray concatenation** (parses as comparison). Use structured records (e.g. `AssetKey { policy_id, asset_name }`) instead of concatenated units.
+- List construction with spread `[x, ..xs]` works; leading-spread `[..xs, x]` unverified — avoid.
+- Data-type constructors must be imported explicitly (`Finite`, `Script`, `OAMWithdrawScript`, `PlaceOrder`, …) — even when the type is imported.
+- Local project modules import by BASE NAME (`use types.{...}`, `use vault_logic.{...}`) — not by path.
+- Multi-statement `when` branches need `{ }`; single-expression branches don't.
+- Single-variant enum `when` must NOT have a `_` clause (redundant-pattern error); linter suggests `let Ctor = value` for exhaustive single-variant matching.
+- Type ascription `(None : Option<Data>)` is a parse error; use `let x: Option<Data> = None`.
+- ByteArray literals must be valid even-length base16 (`#"pp"` fails; `#"0a11c3"` ok).
+- Qualified module paths in TYPE position (`cardano/assets.Value`) are parse errors; import the name.
+- Tests: `test name() { <Bool expr> }`; `test name() fail { <body> }` expects a crash; files `*.test.ak`; `aiken check` compiles + runs tests.
+
+## Build facts
+
+- `aiken build` → `plutus.json` (CIP-57 blueprint) listing both validators:
+  - `vault.vault.spend` / `vault.vault.else` — script hash prefix `7199f806…`
+  - `minswap_adapter.minswap_adapter.spend` / `.else` — script hash prefix `549695ae…`
+  (hashes are as-of the Slice-1 source and change with any contract edit;
+  full hashes in the generated blueprint, which is gitignored — CI rebuilds)
+- **Blueprint `hash` field, verified against aiken source (pallas `ComputeHash`)**:
+  28 bytes (56 hex chars), computed as `blake2b-224(plutus_version_tag || compiledCode_bytes)`
+  where the tag is the Plutus version number as one byte (v3 → `0x03`). This is the
+  script-hash credential used in script addresses — NOT the 32-byte blake2b-256.
+  Source: `pallas-traverse hashes.rs` (`ComputeHash<28> for PlutusScript` →
+  `Hasher::<224>::hash_tagged(&self.0, VERSION)`), confirmed empirically on this
+  project's v3 blueprint. Implication: off-chain address derivation from a
+  blueprint hash needs no extra hashing step — the field is already the
+  address credential.
+- Test status at commit time: **78/78 green** (39 vault + 28 adapter + 7 encoding + 4 wire vectors), `aiken check` 0 errors, 0 warnings.
+
+## Design decisions locked by these facts
+
+1. **Placement trigger = spending a trigger UTxO at the adapter address** (not withdraw-zero): no stake registration needed for Slice-1; the adapter extracts its own hash from the trigger input's address credential. Self-sustaining cycle: every placement tx must output a replacement trigger ≥ the spent one.
+2. **Withdraw handler reserved for Slice-2 cancellation** (OAMWithdrawScript canceller); OQ-1: devnet probe whether withdraw-zero requires stake registration — if yes, add a gated `publish` handler then.
+3. **Vault datums are a single enum** (`VaultDatum.Config | Allowance`) so one typed `spend` parameter serves both; foreign datums skipped via constr guards.
+4. **No ByteArray concatenation anywhere** — `AssetKey` records instead of units.

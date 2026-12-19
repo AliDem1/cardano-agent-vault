@@ -1,0 +1,23 @@
+{
+  "name": "cardano-agent-vault-signer",
+  "version": "0.1.0",
+  "description": "Agent-key signer daemon for cardano-agent-vault — holds ONLY the agent allowance key; key material never enters model context",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.8.0"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "blakejs": "^1.2.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.23.16",
+    "typescript": "^5.5.0"
+  }
+}

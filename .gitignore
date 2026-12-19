@@ -1,0 +1,20 @@
+node_modules/
+dist/
+reports/
+*.log
+.env
+.DS_Store
+
+# aiken build artifacts (rebuilt by CI / `npm run setup`).
+# NOTE: contracts/aiken.lock IS committed (reproducible stdlib resolution, sibling convention)
+contracts/build/
+contracts/plutus.json
+contracts/.aiken/
+
+# yaci devnet artifacts
+yaci-cli.history
+logs/
+
+# lockfile intentionally not committed (sibling-project convention: CI resolves
+# dependency ranges fresh); commit it only alongside a full CI verification cycle
+package-lock.json

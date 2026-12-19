@@ -1,0 +1,51 @@
+{
+  "name": "cardano-agent-vault",
+  "version": "0.1.0",
+  "description": "On-chain bounded-permission vaults for AI agents doing DeFi on Cardano — caps, allowlists and kill switches enforced by the ledger, not a server. Never holds owner keys.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AliDem1/cardano-agent-vault.git"
+  },
+  "bugs": {
+    "url": "https://github.com/AliDem1/cardano-agent-vault/issues"
+  },
+  "keywords": [
+    "cardano",
+    "ai-agents",
+    "defi",
+    "vault",
+    "plutus",
+    "aiken",
+    "minswap",
+    "policy-enforcement",
+    "agent-tools",
+    "typescript",
+    "mcp",
+    "x402"
+  ],
+  "engines": {
+    "node": ">=20.8.0"
+  },
+  "workspaces": [
+    "sdk",
+    "cli",
+    "mcp",
+    "signer"
+  ],
+  "scripts": {
+    "setup": "npm install && npm run contracts:build",
+    "contracts:check": "cd contracts && aiken check",
+    "contracts:build": "cd contracts && aiken build",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "verify": "npm run contracts:check && npm run contracts:build && npm run typecheck && npm test"
+  },
+  "devDependencies": {
+    "@aiken-lang/aiken": "1.1.24",
+    "@types/node": "^22.10.0",
+    "tsx": "^4.23.16",
+    "typescript": "^5.5.0"
+  }
+}

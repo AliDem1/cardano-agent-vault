@@ -1,0 +1,18 @@
+name = "alidem1/cardano-agent-vault"
+version = "0.1.0"
+compiler = "v1.1.24"
+plutus = "v3"
+license = "MIT"
+description = "On-chain bounded-permission vaults for AI agents doing DeFi on Cardano"
+
+[repository]
+user = "alidem1"
+project = "cardano-agent-vault"
+platform = "github"
+
+[[dependencies]]
+name = "aiken-lang/stdlib"
+version = "v3.0.0"
+source = "github"
+
+[config]

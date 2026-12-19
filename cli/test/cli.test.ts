@@ -1,0 +1,228 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { test } from "node:test";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const CLI = resolve(HERE, "..", "src", "index.ts");
+const BLUEPRINT = resolve(HERE, "../../contracts/plutus.json");
+
+const CONFIG = {
+  owners: ["bb"],
+  threshold: "1",
+  adapters: [{ adapterScript: "dd", orderScript: "ee" }],
+  paused: false,
+};
+
+const ALLOWANCE = {
+  agent: "aa",
+  vaultScript: "11",
+  txCaps: [{ key: { policyId: "", assetName: "" }, cap: "50000000" }],
+  windowCap: [{ key: { policyId: "", assetName: "" }, cap: "100000000" }],
+  windowStart: "1000",
+  windowEnd: "2000",
+  windowSpent: [],
+  maxFee: "200000",
+  grants: [],
+};
+
+interface RunResult {
+  status: number;
+  stdout: string;
+  stderr: string;
+}
+
+function run(args: string[], files: Record<string, unknown> = {}): RunResult {
+  const dir = mkdtempSync(join(tmpdir(), "cav-test-"));
+  try {
+    const paths: Record<string, string> = {};
+    for (const [name, content] of Object.entries(files)) {
+      const p = join(dir, `${name}.json`);
+      writeFileSync(p, JSON.stringify(content));
+      paths[name] = p;
+    }
+    const resolved = args.map((a) => (paths[a] ? paths[a] : a));
+    try {
+      const stdout = execFileSync("node", ["--conditions=development", "--import", "tsx", CLI, ...resolved], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      return { status: 0, stdout, stderr: "" };
+    } catch (e) {
+      const err = e as { status?: number; stdout?: string; stderr?: string };
+      return { status: err.status ?? 2, stdout: err.stdout ?? "", stderr: err.stderr ?? "" };
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+// ---------------------------------------------------------------- check-limits
+
+test("check-limits: valid proposal → exit 0, ok:true", () => {
+  const r = run(
+    ["check-limits", "--allowance", "allowance", "--config", "config", "--outflows", "outflows", "--fee", "170000", "--json"],
+    {
+      allowance: ALLOWANCE,
+      config: CONFIG,
+      outflows: { ".": "10000000" },
+    },
+  );
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.equal(out.ok, true);
+  assert.deepEqual(out.findings, []);
+});
+
+test("check-limits: over tx cap → exit 1, TX_CAP_EXCEEDED", () => {
+  const r = run(
+    ["check-limits", "--allowance", "allowance", "--config", "config", "--outflows", "outflows", "--json"],
+    { allowance: ALLOWANCE, config: CONFIG, outflows: { ".": "60000000" } },
+  );
+  assert.equal(r.status, 1);
+  const out = JSON.parse(r.stdout);
+  assert.equal(out.ok, false);
+  assert.ok(out.findings.some((f: { code: string }) => f.code === "TX_CAP_EXCEEDED"));
+});
+
+test("check-limits: paused config → exit 1, PAUSED", () => {
+  const r = run(
+    ["check-limits", "--allowance", "allowance", "--config", "config", "--json"],
+    { allowance: ALLOWANCE, config: { ...CONFIG, paused: true } },
+  );
+  assert.equal(r.status, 1);
+  assert.ok(JSON.parse(r.stdout).findings.some((f: { code: string }) => f.code === "PAUSED"));
+});
+
+test("check-limits: ADA outflow without ADA cap → exit 1, ADA_CAP_MISSING", () => {
+  const r = run(
+    ["check-limits", "--allowance", "allowance", "--config", "config", "--outflows", "outflows", "--json"],
+    {
+      allowance: { ...ALLOWANCE, txCaps: [] },
+      config: CONFIG,
+      outflows: { ".": "10000000" },
+    },
+  );
+  assert.equal(r.status, 1);
+  assert.ok(JSON.parse(r.stdout).findings.some((f: { code: string }) => f.code === "ADA_CAP_MISSING"));
+});
+
+test("check-limits: malformed input → exit 2", () => {
+  const r = run(["check-limits", "--allowance", "allowance", "--config", "config", "--json"], {
+    allowance: { ...ALLOWANCE, agent: "not-hex!" },
+    config: CONFIG,
+  });
+  assert.equal(r.status, 2);
+});
+
+// ---------------------------------------------------------------- build-order
+
+test("build-order: formula-computed minimum_receive (181 for the documented example)", () => {
+  const r = run(
+    [
+      "build-order", "--pool-policy", "0a11c3", "--pool-name", "0bee", "--amount", "100",
+      "--reserves-in", "1000", "--reserves-out", "2000", "--fee-num", "30", "--fee-den", "10000",
+      "--canceller", "dd", "--vault-script", "11", "--max-batcher-fee", "2000000",
+      "--expiry", "1500", "--max-tip", "500000", "--json",
+    ],
+  );
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.equal(out.ok, true);
+  assert.equal(out.minimumReceive, "181");
+  assert.equal(out.minimumReceiveFromFormula, true);
+  assert.ok(out.datumHex.length > 0);
+  assert.equal(out.datumHex.startsWith("d879"), true, "OrderDatum = Constr(0)");
+});
+
+test("build-order: --all produces SAOAll + explicit min-receive", () => {
+  const r = run(
+    [
+      "build-order", "--pool-policy", "0a11c3", "--pool-name", "0bee", "--all", "--min-receive", "7",
+      "--canceller", "dd", "--vault-script", "11", "--max-batcher-fee", "2000000",
+      "--expiry", "1500", "--max-tip", "500000", "--json",
+    ],
+  );
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.equal(out.summary.swapAmount, "ALL");
+  assert.equal(out.minimumReceive, "7");
+});
+
+test("build-order: missing amount → exit 2", () => {
+  const r = run(
+    [
+      "build-order", "--pool-policy", "0a11c3", "--pool-name", "0bee",
+      "--canceller", "dd", "--vault-script", "11", "--max-batcher-fee", "2000000",
+      "--expiry", "1500", "--max-tip", "500000", "--json",
+    ],
+  );
+  assert.equal(r.status, 2);
+});
+
+// ---------------------------------------------------------------- encode-datum
+
+test("encode-datum: allowance → VaultDatum.Constr(1) (d87a…)", () => {
+  // NOTE: file keys must not collide with flag VALUES (run() maps args→paths)
+  const r = run(["encode-datum", "--type", "allowance", "--file", "allowanceFile", "--json"], { allowanceFile: ALLOWANCE });
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.equal(out.kind, "VaultDatum.Allowance");
+  assert.ok(out.hex.startsWith("d87a"), `expected d87a prefix, got ${out.hex.slice(0, 8)}`);
+});
+
+test("encode-datum: config → VaultDatum.Constr(0) (d879…)", () => {
+  const r = run(["encode-datum", "--type", "config", "--file", "configFile", "--json"], { configFile: CONFIG });
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.ok(out.hex.startsWith("d879"), `expected d879 prefix, got ${out.hex.slice(0, 8)}`);
+});
+
+// ---------------------------------------------------------------- keys generate
+
+test("keys generate: 0600 file, 28-byte vkey hash, valid hex", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cav-keys-"));
+  try {
+    const r = run(["keys", "generate", "--out", dir, "--json"]);
+    assert.equal(r.status, 0, r.stderr);
+    const out = JSON.parse(r.stdout);
+    assert.match(out.vkeyHash, /^[0-9a-f]{56}$/);
+    assert.ok(existsSync(out.file));
+    const mode = statSync(out.file).mode & 0o777;
+    assert.equal(mode, 0o600, `file mode ${mode.toString(8)} !== 600`);
+    const payload = JSON.parse(readFileSync(out.file, "utf8"));
+    assert.equal(payload.algorithm, "ed25519");
+    assert.match(payload.vkey, /^[0-9a-f]{64}$/);
+    assert.match(payload.skey, /^[0-9a-f]{64}$/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ---------------------------------------------------------------- blueprint-info
+
+test("blueprint-info: lists both validator script hashes (skips if contracts not built)", () => {
+  if (!existsSync(BLUEPRINT)) {
+    console.log("# skipping: contracts/plutus.json not built (run npm run contracts:build)");
+    return;
+  }
+  const r = run(["blueprint-info", "--json"]);
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.ok(out.scripts.length >= 2);
+  // Assert validator identity + hash shape, not exact hashes: any contract
+  // edit changes the hash, and the blueprint is rebuilt from source in CI.
+  const scripts = out.scripts as Array<{ hash: string; handlers: string[] }>;
+  const handlers = scripts.flatMap((s) => s.handlers);
+  assert.ok(handlers.some((t: string) => t.startsWith("vault.vault")), "vault validator present");
+  assert.ok(
+    handlers.some((t: string) => t.startsWith("minswap_adapter")),
+    "adapter validator present",
+  );
+  // 56 hex chars = 28 bytes: the tagged blake2b-224 script hash used in
+  // addresses (blake2b-224(version_tag || compiledCode); see docs/VERIFIED_API_FACTS.md).
+  for (const s of scripts) assert.match(s.hash, /^[0-9a-f]{56}$/, "script hash is 28-byte hex");
+});

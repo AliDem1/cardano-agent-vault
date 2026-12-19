@@ -1,0 +1,36 @@
+{
+  "name": "cardano-agent-vault-cli",
+  "version": "0.1.0",
+  "description": "Owner/agent CLI for cardano-agent-vault — vault lifecycle, offline limit checks, order building (agent-ready JSON, stable exit codes)",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AliDem1/cardano-agent-vault.git",
+    "directory": "cli"
+  },
+  "keywords": ["cardano", "ai-agents", "defi", "vault", "cli", "minswap"],
+  "engines": {
+    "node": ">=20.8.0"
+  },
+  "bin": {
+    "cav": "dist/index.js"
+  },
+  "files": ["dist", "README.md"],
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "node --conditions=development --import tsx --test test/*.test.ts",
+    "dev": "node --conditions=development --import tsx src/index.ts"
+  },
+  "dependencies": {
+    "blakejs": "^1.2.1",
+    "cardano-agent-vault-sdk": "*",
+    "commander": "^15.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.23.16",
+    "typescript": "^5.5.0"
+  }
+}

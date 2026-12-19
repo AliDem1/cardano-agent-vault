@@ -1,0 +1,70 @@
+# AGENTS.md — operating guide for AI agents (and humans)
+
+**cardano-agent-vault** = on-chain bounded-permission vaults for AI agents doing DeFi on Cardano. Design: [SPEC.md](SPEC.md). Evidence: [RESEARCH.md](RESEARCH.md) + [docs/](docs/). **Read docs/VERIFIED_API_FACTS.md before touching ANY encoding or contract code** — it holds empirically-verified ground truth that cost real debugging time to establish.
+
+## Repo map
+
+```
+contracts/                 Aiken project (compiler v1.1.24, stdlib v3.0.0, Plutus V3)
+  lib/types.ak             datum/redeemer schema — FIELD ORDER = WIRE FORMAT
+  lib/vault_logic.ak       pure rule functions (validator is a thin shell)
+  lib/minswap_types.ak     Minswap V2 mirror types (source: minswap-dex-v2@c3293ad types.ak)
+  lib/minswap_rules.ak     adapter rules (pure) — validators/minswap_adapter.ak is the shell
+  lib/*.test.ak            78 tests incl. encoding conventions + wire vectors
+  lib/wire_vectors.test.ak GENERATED — regenerate, never hand-edit (see below)
+sdk/src/                   cbor.ts (codec) · types.ts · minswap.ts · limits.ts · jsonio.ts · providers/koios.ts
+sdk/scripts/gen-vectors.mts  regenerates contracts/lib/wire_vectors.test.ak from SDK fixtures
+cli/src/index.ts           `cav` CLI (offline-first; exit 0 pass / 1 findings / 2 error)
+mcp/src/server.ts          MCP server (stdio; 4 tools)
+signer/src/keys.ts         ed25519 primitives (agent keys ONLY — owner keys never live here)
+examples/dca-bot/          offline planner + MCP wiring recipe
+```
+
+## Local dev loop
+
+```bash
+npm install
+npm run contracts:check        # aiken check (78 tests) — fast, offline
+npm run contracts:build        # plutus.json blueprint
+npm run typecheck --workspaces --if-present
+npm test --workspaces --if-present   # sdk 50 · cli 12 · mcp 6 · signer 5
+node --import tsx examples/dca-bot/plan-bot.mjs --ticks 3   # example smoke
+```
+
+**Workspace resolution:** cli/mcp import `cardano-agent-vault-sdk` — tests/dev runs need `--conditions=development` (wired into the package scripts; the sdk `exports` map points `development` → `src/index.ts`).
+
+## Wire-vector regeneration (important)
+
+After ANY change to sdk datum encoders or contracts/lib/types.ak or minswap_types.ak:
+
+```bash
+cd sdk && node --import tsx scripts/gen-vectors.mts
+cd ../contracts && aiken check     # must stay 78/78 — green == TS bytes decode on-chain
+```
+
+The generated file asserts TS-encoded fixtures decode through Aiken's **generated typed deserializer** (the on-chain path) to field-identical values. CI re-runs the generator and fails on diff (drift guard).
+
+## Hard-won invariants (do not re-litigate without evidence)
+
+1. **Bool is Constr-encoded**: True = `d87a80`, False = `d87980`. CBOR `f4/f5` are NEVER Plutus Data — Aiken's `cbor.deserialise` rejects major type 7 outright. Emitting f4/f5 silently corrupts every datum containing a bool.
+2. **Aiken Option is inverted vs Haskell**: Some = Constr(0,[x]), None = Constr(1,[]). Ledger-standard None (`d87980`) is rejected by Aiken's typed deserializer.
+3. **Compact constr tags**: alt 0–6 → tags 121–127; alt ≥ 7 → 1280+(alt−7). The tag carries the alternative — there is no separate alt element.
+4. **Tuples serialize as CBOR lists** (indefinite arrays). Encoding a tuple as a constructor permanently locks funds (observed on Minswap preprod, ~18 tADA).
+5. **Field order in .ak types = CBOR field order = wire format.** Reordering a field is a breaking change requiring new golden vectors + audit-scope diff.
+6. **ADA asset convention**: policyId = assetName = empty bytes (`assetKeyHex` → `"."`). Always use the SDK's `ADA_KEY`.
+7. **`<>` is NOT ByteArray concatenation in Aiken** (parses as comparison) — use structured records (`AssetKey`).
+8. **Aiken fn generics `<A>` don't parse** — use concrete types. Prelude has its own `Value` — always `use cardano/assets.{Value}` explicitly.
+9. **Aiken local module imports are by BASE NAME** (`use types.{...}`), constructors must be imported explicitly, multi-statement `when` branches need `{ }`, single-variant `when` must NOT have a `_` clause.
+10. **Recursion base cases**: `all_orders_valid` once rejected every happy path because `[] -> False` applied to the recursive tail too. The ≥1 requirement lives ONLY at the top level. Every recursion needs an explicit tail-accepts-empty check.
+
+## Verification model
+
+- **CI is the source of truth** (offline suites only): contracts check/build → vector drift guard → typecheck → workspace tests. Live suites (devnet/preprod) run locally/by milestone — they need infrastructure and rate-limited endpoints.
+- Docs-only pushes: `[skip ci]` in the commit message.
+- **Never hand-type generated files.** Regenerate wire vectors with the script; re-read after any push-based file update and verify blob SHA == `git hash-object`.
+
+## Safety rails for agents working in this repo
+
+- This codebase handles **key material and fund-moving logic**. Never add owner-key handling to `signer/` (agent keys only, by design). Never weaken a deny-by-default rule to make a test pass — fix the test or the datum, not the rule.
+- The on-chain validator is the only enforcer; offline checks (sdk/limits.ts, CLI, MCP) are advisory mirrors. Any rule change must land in BOTH the Aiken logic and its TS mirror, with tests on each side.
+- No mainnet deployment of anything until the audit gate (SPEC §10) passes.
