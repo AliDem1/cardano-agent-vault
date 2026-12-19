@@ -2,6 +2,31 @@
 
 All notable changes to this project. Format follows Keep-a-Changelog; the repo history is part of the audit trail.
 
+## [0.3.12] — 2026-12-20 (local verify == CI; crash-resistance + corruption hardening)
+
+No product-code changes — build/test/docs hardening only.
+
+- **Fixed a real local-vs-CI gap**: `npm run verify` did NOT run the two drift
+  guards CI runs, so local verify could pass while CI failed on generated-file
+  drift. Added a `drift` script (regenerate + `git diff --exit-code` for wire
+  vectors and differential tests) and wired it into `verify` — **local verify
+  now runs exactly the CI check set**, so what passes locally passes in CI.
+- **CLI crash-resistance fuzz** (`cli/test`): 14 adversarial inputs (no args,
+  unknown command, missing options, invalid hex, non-numeric/negative numbers,
+  missing files, role path traversal, empty strings) — every one exits in
+  {0,1,2} with a clean `error: …` message and **never leaks a stack trace**.
+  Verified meaningful: the bad inputs do fail cleanly, not silently succeed.
+- **Signer key-file corruption rejection** (`signer/test`): 6 corruption modes
+  (truncated JSON, empty file, missing/wrong algorithm, wrong-length vkey,
+  non-hex vkey) each reject with a clean Error — never a bogus key — with a
+  pristine-file control to rule out false positives.
+- **MCP resilience confirmed**: the server survives malformed JSON-RPC (garbage
+  lines, unknown method) and still answers a valid initialize, then shuts down
+  cleanly.
+- Suites: cli 22→23, signer 7→8, TS 113→**115**, grand total **221**. Docs
+  synced (README, AUDIT_SCOPE, AGENTS verification model).
+- Version 0.3.11 → 0.3.12.
+
 ## [0.3.11] — 2026-12-19 (test type-checking + end-to-end flow + cross-component integration)
 
 No product-code changes — test/build/docs hardening only.

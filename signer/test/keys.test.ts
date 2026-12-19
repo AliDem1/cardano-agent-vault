@@ -81,3 +81,48 @@ test("load rejects corrupt key file (hash mismatch)", () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("load rejects every corruption mode with a clean Error (never a bogus key)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "cav-signer-corrupt-"));
+  try {
+    const good = generateKeyPair();
+    const base = saveKeyPair(dir, "agent", good);
+    const pristine = JSON.parse(readFileSync(base, "utf8")) as Record<string, unknown>;
+
+    const writeVariant = (name: string, content: string): string => {
+      const f = join(dir, `${name}.json`);
+      writeFileSync(f, content, { mode: 0o600 });
+      return f;
+    };
+
+    // 1. truncated / malformed JSON
+    const truncated = writeVariant("truncated", JSON.stringify(pristine).slice(0, 40));
+    assert.throws(() => loadKeyPair(truncated), Error);
+    // 2. empty file
+    const empty = writeVariant("empty", "");
+    assert.throws(() => loadKeyPair(empty), Error);
+    // 3. missing algorithm field
+    const noAlgo = { ...pristine };
+    delete noAlgo.algorithm;
+    assert.throws(() => loadKeyPair(writeVariant("noalgo", JSON.stringify(noAlgo))), /algorithm/);
+    // 4. wrong algorithm
+    assert.throws(
+      () => loadKeyPair(writeVariant("wrongalgo", JSON.stringify({ ...pristine, algorithm: "secp256k1" }))),
+      /algorithm/,
+    );
+    // 5. wrong-length vkey
+    assert.throws(
+      () => loadKeyPair(writeVariant("shortvkey", JSON.stringify({ ...pristine, vkey: "aabb" }))),
+      /32-byte/,
+    );
+    // 6. non-hex vkey (Buffer.from silently drops bad chars -> wrong length -> rejected)
+    assert.throws(
+      () => loadKeyPair(writeVariant("badhex", JSON.stringify({ ...pristine, vkey: "zz".repeat(32) }))),
+      Error,
+    );
+    // 7. the pristine file still loads (control — the corruption tests aren't false positives)
+    assert.doesNotThrow(() => loadKeyPair(base));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

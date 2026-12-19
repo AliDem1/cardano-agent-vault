@@ -31,7 +31,7 @@ npm run contracts:check        # aiken check (106 tests) — fast, offline
 npm run contracts:build        # plutus.json blueprint
 npm run build --workspaces --if-present    # BEFORE typecheck: cli/mcp type resolution
 npm run typecheck --workspaces --if-present   # needs sdk/dist types (root build is topological)
-npm test --workspaces --if-present   # sdk 76 · cli 22 · mcp 8 · signer 7
+npm test --workspaces --if-present   # sdk 76 · cli 23 · mcp 8 · signer 8
 node --import tsx examples/dca-bot/plan-bot.mjs --ticks 3   # example smoke
 ```
 
@@ -68,7 +68,7 @@ The generated file asserts TS-encoded fixtures decode through Aiken's **generate
 
 ## Verification model
 
-- **CI is the source of truth** (offline suites only): contracts check/build → vector drift guard → typecheck → workspace tests. Live suites (devnet/preprod) run locally/by milestone — they need infrastructure and rate-limited endpoints.
+- **CI is the source of truth** (offline suites only): contracts check/build → wire-vector + differential drift guards → build → typecheck (src + test) → workspace tests. **`npm run verify` runs the same checks locally** (it calls `npm run drift` for the two generated-file guards), so what passes locally passes in CI. Live suites (devnet/preprod) run locally/by milestone — they need infrastructure and rate-limited endpoints.
 - Docs-only pushes: `[skip ci]` in the commit message.
 - **Never hand-type generated files.** Regenerate wire vectors with the script; re-read after any push-based file update and verify blob SHA == `git hash-object`.
 

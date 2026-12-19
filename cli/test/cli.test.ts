@@ -343,3 +343,38 @@ test("build-order: zero minimum_receive prints the E4 slippage warning on stderr
   assert.match(r.stderr, /minimum_receive = 0/);
   assert.match(r.stderr, /E4/);
 });
+
+// ---------------------------------------------------------------- crash resistance
+
+/**
+ * The CLI is the primary interface — it must NEVER die ugly. For every
+ * adversarial input below: exit status stays in the documented set {0,1,2}
+ * and stderr never leaks an unhandled exception (stack trace / TypeError /
+ * ReferenceError / UnhandledPromiseRejection). A clean "error: …" message is
+ * the only acceptable failure output.
+ */
+test("crash resistance: bad input never leaks a stack trace or invalid exit code", () => {
+  const ADVERSARIAL_ARGS: string[][] = [
+    [], // no args
+    ["no-such-command"], // unknown command
+    ["build-order"], // missing all required options
+    ["build-order", "--pool-policy", "zz", "--pool-name", "0bee", "--amount", "100", "--canceller", "dd", "--vault-script", "11", "--max-batcher-fee", "1", "--expiry", "1", "--max-tip", "1", "--json"], // invalid hex
+    ["build-order", "--pool-policy", "0a11c3", "--pool-name", "0bee", "--amount", "notanumber", "--canceller", "dd", "--vault-script", "11", "--max-batcher-fee", "1", "--expiry", "1", "--max-tip", "1", "--json"], // non-numeric amount
+    ["build-order", "--pool-policy", "0a11c3", "--pool-name", "0bee", "--amount", "-5", "--canceller", "dd", "--vault-script", "11", "--max-batcher-fee", "1", "--expiry", "1", "--max-tip", "1", "--json"], // negative amount
+    ["check-limits", "--allowance", "/nonexistent/file.json", "--config", "x", "--json"], // missing file
+    ["check-limits", "--allowance", "a", "--config", "c", "--json"], // files a/c don't exist (raw args, no mapping)
+    ["encode-datum", "--type", "bogus", "--file", "nope.json", "--json"], // bad type + missing file
+    ["encode-datum", "--type", "allowance", "--file", "nope.json", "--json"], // missing file
+    ["keys", "generate", "--role", "../../evil", "--out", "/tmp", "--json"], // role path traversal
+    ["blueprint-info", "--blueprint", "/nonexistent/plutus.json", "--json"], // missing blueprint
+    ["check-limits", "--allowance", "a", "--config", "c", "--fee", "-999", "--json"], // negative fee, missing files
+    ["build-order", "--pool-policy", "", "--pool-name", "", "--amount", "0", "--canceller", "", "--vault-script", "", "--max-batcher-fee", "0", "--expiry", "0", "--max-tip", "0", "--json"], // empty strings + zeros
+  ];
+  const UGLY = /TypeError:|ReferenceError:|RangeError:|UnhandledPromiseRejection|\n\s+at\s|node:internal/;
+  for (const [i, args] of ADVERSARIAL_ARGS.entries()) {
+    const r = run(args);
+    const label = args.join(" ") || "<none>";
+    assert.ok([0, 1, 2].includes(r.status), `input #${i} (${label}): exit ${r.status} not in {0,1,2}`);
+    assert.ok(!UGLY.test(r.stderr), `input #${i} (${label}): leaked an unhandled exception:\n${r.stderr}`);
+  }
+});

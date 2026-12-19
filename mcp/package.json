@@ -1,6 +1,6 @@
 {
   "name": "cardano-agent-vault-mcp",
-  "version": "0.3.11",
+  "version": "0.3.12",
   "description": "MCP server for cardano-agent-vault \u2014 budget checks, order proposals, in-bounds execution for AI agents (stdio, local)",
   "type": "module",
   "license": "MIT",
