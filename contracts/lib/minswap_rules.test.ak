@@ -12,7 +12,7 @@
 use aiken/cbor.{deserialise, serialise}
 use aiken/interval
 use cardano/address.{Address, Script, from_script, from_verification_key}
-use cardano/assets.{AssetName, PolicyId, Value, add, from_lovelace}
+use cardano/assets.{AssetName, PolicyId, Assets, add, from_lovelace}
 use cardano/transaction.{
   InlineDatum, Input, NoDatum, Output, OutputReference, Transaction, placeholder,
 }
@@ -120,11 +120,11 @@ fn valid_order(swap_amount: Int) -> MOrderDatum {
   }
 }
 
-fn valid_order_value(qty: Int) -> Value {
+fn valid_order_value(qty: Int) -> Assets {
   from_lovelace(cover_ada) |> add(pool_policy, pool_name, qty)
 }
 
-fn mk_order_output(od: MOrderDatum, v: Value, with_ref_script: Bool) -> Output {
+fn mk_order_output(od: MOrderDatum, v: Assets, with_ref_script: Bool) -> Output {
   Output {
     address: from_script(order_hash),
     value: v,
@@ -134,11 +134,11 @@ fn mk_order_output(od: MOrderDatum, v: Value, with_ref_script: Bool) -> Output {
   }
 }
 
-fn mk_output_at(address: Address, value: Value) -> Output {
+fn mk_output_at(address: Address, value: Assets) -> Output {
   Output { address, value, datum: NoDatum, reference_script: None }
 }
 
-fn mk_input_at(address: Address, value: Value, vd: Option<VaultDatum>, index: Int) -> Input {
+fn mk_input_at(address: Address, value: Assets, vd: Option<VaultDatum>, index: Int) -> Input {
   let out =
     Output {
       address,
@@ -156,7 +156,7 @@ fn mk_input_at(address: Address, value: Value, vd: Option<VaultDatum>, index: In
 /// Flexible scenario builder — each test flips exactly one knob.
 fn scenario_tx(
   order: Option<MOrderDatum>,
-  value: Option<Value>,
+  value: Option<Assets>,
   replacement: Bool,
   cfg: Option<ConfigDatum>,
   allow: Option<AllowanceDatum>,
@@ -227,7 +227,7 @@ fn run(order: Option<MOrderDatum>) -> Bool {
   placement_ok(None, PlaceOrder, trigger_ref(), scenario_tx(order, value, replacement, cfg, allow, withdrawal, ref_script))
 }
 
-fn run_with(order: MOrderDatum, value: Value) -> Bool {
+fn run_with(order: MOrderDatum, value: Assets) -> Bool {
   let value_opt = Some(value)
   let replacement = True
   let cfg = Some(base_config())

@@ -10,7 +10,7 @@ use aiken/builtin.{unconstr_fields, unconstr_index}
 use aiken/collection/list
 use aiken/interval.{Finite}
 use cardano/address.{Script, from_script}
-use cardano/assets.{AssetName, PolicyId, Value, flatten, is_zero, zero}
+use cardano/assets.{AssetName, PolicyId, Assets, flatten, is_zero, zero}
 use cardano/transaction.{InlineDatum, Input, Output, OutputReference, Transaction}
 
 use types.{
@@ -357,7 +357,7 @@ fn deltas_of(
   }
 }
 
-fn spent_deltas(in_value: Value, cont_value: Value) -> Option<List<AssetCap>> {
+fn spent_deltas(in_value: Assets, cont_value: Assets) -> Option<List<AssetCap>> {
   let in_flat = flatten(in_value)
   let cont_flat = flatten(cont_value)
   if no_creation(cont_flat, in_flat) {
@@ -457,7 +457,7 @@ fn qty_of_caps(caps: List<AssetCap>, key: AssetKey) -> Int {
   }
 }
 
-fn allowance_value(tx: Transaction) -> Value {
+fn allowance_value(tx: Transaction) -> Assets {
   when list.head(list.filter(tx.inputs, fn(i) { is_allowance_input(i) })) is {
     Some(i) -> i.output.value
     None -> zero

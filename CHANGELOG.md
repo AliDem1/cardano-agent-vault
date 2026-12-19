@@ -2,6 +2,14 @@
 
 All notable changes to this project. Format follows Keep-a-Changelog; the repo history is part of the audit trail.
 
+## [0.3.2] — 2026-12-19 (latest stdlib + measured on-chain budgets + fuzz + packaging proof)
+
+- **Aiken stdlib v3.0.0 → v4.0.0** (latest; requires compiler v1.1.24 = our pin). Only relevant breaking change: multiasset type `Value` → `Assets` (mechanical rename, 4 files); the `script_purpose.compare` ordering fix is unused here. **Proof of wire-identity**: all 84 contract tests green unchanged and the TS↔Aiken wire vectors regenerate byte-identical. Vault script hash UNCHANGED (`0b42d370…`); adapter hash changed (`2b860b9e…` → `87a66b0c…`, stdlib function compilation). Minswap upstream re-verified still frozen at `c3293ad` (v2.0.0) — mirror current. Full facts: docs/VERIFIED_API_FACTS.md §stdlib v4 migration.
+- **On-chain budgets measured** (first pre-audit numbers): current mainnet Conway limits 16.5M mem / 10B cpu / 16,384 B per tx. Rule-function worst cases: adapter 32.2% mem / 15.9% cpu, vault 29.3% / 14.5% — inside the ≤60% audit target. Script sizes: adapter 5,946 B, vault 5,432 B; a placement tx carries BOTH witnesses = 69.4% of the tx-size limit → fits with ~5 KB headroom (projected ~79%); devnet E2E must measure the exact size; reference-input mitigation documented. Over-budget batches fail inclusion (fail closed). VERIFIED_API_FACTS §Execution budget + AUDIT_SCOPE Budgets item updated.
+- **Domain fuzz suite (4 tests, SDK 67→71)**: 2,000 random byte strings + 2,000 byte-flip mutations of a valid datum + full truncation sweep + 1,000 order-datum mutations. Property: every input is either rejected with a CLEAN Error (no TypeError/RangeError leak — the unguarded-access bug class) or re-encode-stable. The money decoders hold.
+- **Packaging proven end-to-end**: `npm pack` all four packages (dist-only, zero src/test leakage), clean-room install of the tarballs, then exercised the INSTALLED artifacts: `cav` bin (version + blueprint-info), SDK import + datum round-trip, signer keygen, MCP server stdio handshake — all from node_modules. Per-package READMEs added (publish completeness).
+- Suites now **186 total** (84 contracts + 102 TS: sdk 71 · cli 17 · mcp 8 · signer 6).
+
 ## [0.3.1] — 2026-12-19 (QA pass: coverage closure + stale-fact corrections)
 
 No behavior changes — verification, coverage, and documentation accuracy only.

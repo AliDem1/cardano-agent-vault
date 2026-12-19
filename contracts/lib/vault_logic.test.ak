@@ -14,7 +14,7 @@ use aiken/collection/list
 use aiken/interval
 use cardano/address.{Address, from_script, from_verification_key, Script}
 use cardano/assets.{
-  AssetName, PolicyId, Value, ada_asset_name, ada_policy_id, add, from_asset, from_lovelace,
+  AssetName, PolicyId, Assets, ada_asset_name, ada_policy_id, add, from_asset, from_lovelace,
 }
 use cardano/transaction.{
   InlineDatum, Input, NoDatum, Output, OutputReference, Transaction, placeholder,
@@ -104,7 +104,7 @@ fn base_allowance(spent: List<AssetCap>, grants: List<AdapterGrant>) -> Allowanc
   }
 }
 
-fn mk_output(address: Address, value: Value, vd: Option<VaultDatum>) -> Output {
+fn mk_output(address: Address, value: Assets, vd: Option<VaultDatum>) -> Output {
   Output {
     address,
     value,
@@ -117,7 +117,7 @@ fn mk_output(address: Address, value: Value, vd: Option<VaultDatum>) -> Output {
   }
 }
 
-fn mk_input(address: Address, value: Value, vd: Option<VaultDatum>, index: Int) -> Input {
+fn mk_input(address: Address, value: Assets, vd: Option<VaultDatum>, index: Int) -> Input {
   Input {
     output_reference: OutputReference { transaction_id: txid, output_index: index },
     output: mk_output(address, value, vd),

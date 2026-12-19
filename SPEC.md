@@ -405,8 +405,8 @@ Synthesis of RESEARCH.md §12–13 (verified 2026-12-19). **Exists** = shipped t
 
 | Tool | Pin | Verification note |
 |---|---|---|
-| Node | ≥ 20.8 (local v22.19.0) | sibling convention |
-| Aiken | **1.1.24** (`@aiken-lang/aiken`, npm latest) | fixtures pin `compiler = "v1.1.24"`; stdlib v3.0.0; local installer binary is 1.1.19 → **use the npm-global binary** |
+| Node | ≥ 22 (engines; local v22.19.0) | Node 20 EOL April 2026; CI runs 22 |
+| Aiken | **1.1.24** (`@aiken-lang/aiken`, npm latest) | fixtures pin `compiler = "v1.1.24"`; stdlib v4.0.0 (migrated from v3.0.0 — wire-identical, see docs/VERIFIED_API_FACTS.md §stdlib v4 migration); local installer binary is 1.1.19 → **use the npm-global binary** |
 | Mesh | 2.0.1 (`@meshsdk/core`, `core-cst`) | **verified limitation (contention-lab probe):** Mesh `Data` cannot express int/bytes constructor shapes → our int-heavy datums must NOT route through Mesh's `Data` type; encoding/submission path decided by probe (§18.4) |
 | Scalus | 1.5.0 | local Plutus evaluation before submission (tx-doctor-proven) |
 | @cardano-sdk/core | 0.47.1 | types/addressing (tx-doctor dep) |

@@ -5,7 +5,7 @@
 ## Repo map
 
 ```
-contracts/                 Aiken project (compiler v1.1.24, stdlib v3.0.0, Plutus V3)
+contracts/                 Aiken project (compiler v1.1.24, stdlib v4.0.0, Plutus V3)
   lib/types.ak             datum/redeemer schema — FIELD ORDER = WIRE FORMAT
   lib/vault_logic.ak       pure rule functions (validator is a thin shell)
   lib/minswap_types.ak     Minswap V2 mirror types (source: minswap-dex-v2@c3293ad types.ak)
@@ -27,7 +27,7 @@ npm install
 npm run contracts:check        # aiken check (84 tests) — fast, offline
 npm run contracts:build        # plutus.json blueprint
 npm run typecheck --workspaces --if-present
-npm test --workspaces --if-present   # sdk 67 · cli 17 · mcp 8 · signer 6
+npm test --workspaces --if-present   # sdk 71 · cli 17 · mcp 8 · signer 6
 node --import tsx examples/dca-bot/plan-bot.mjs --ticks 3   # example smoke
 ```
 

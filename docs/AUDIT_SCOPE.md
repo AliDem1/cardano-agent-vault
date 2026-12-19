@@ -38,7 +38,7 @@
 ## Evidence bundled with the code
 
 - **Contracts: 84/84 green** (`aiken check`): 43 vault (rule matrix incl. every deny path + E30 attack regressions), 30 adapter (placement matrix incl. crash-on-malformed via `fail` test + config pin + **all-11-OrderStep-variant mirror round-trip**), 7 encoding-convention pins, **4 TS↔Aiken wire vectors** (generated; drift-guarded in CI).
-- **TypeScript: 98/98 green** — sdk 67 (codec goldens vs Aiken vectors + CSL cross-checks, datum round-trips, limit matrix, builder/formula, jsonio round-trips, **fuzz/boundary/range codec tests**, **mocked-Koios provider tests**), cli 17 (exit codes + JSON contracts + input-validation regressions), mcp 8 (real-client handshake + validation regressions), signer 6 (key integrity + role validation).
+- **TypeScript: 102/102 green** — sdk 71 (codec goldens vs Aiken vectors + CSL cross-checks, datum round-trips, limit matrix, builder/formula, jsonio round-trips, **codec fuzz/boundary/range tests**, **domain fuzz (clean-reject-or-stable property on the money decoders)**, **mocked-Koios provider tests**), cli 17 (exit codes + JSON contracts + input-validation regressions), mcp 8 (real-client handshake + validation regressions), signer 6 (key integrity + role validation).
 - Gate tests: `datum_constr_indices` (constr-index assumptions), `order_datum_roundtrip` (mirror encode/decode), wire vectors (TS bytes decode through the generated on-chain deserializer to field-identical values — allowance, config, full order datum, redeemer).
 - **Encoding ground truth** (docs/VERIFIED_API_FACTS.md): compact constr tags; Aiken Option inversion; **Bool = Constr(1/0,[]) — f4/f5 are never Plutus Data**; tuples-as-lists — all CSL-cross-verified.
 - Blueprint: `plutus.json` (gitignored; `aiken build` reproduces; hashes recorded in VERIFIED_API_FACTS.md).
@@ -49,7 +49,7 @@
 
 1. **OQ-2**: golden vectors — decode real Minswap order datums (mainnet example tx `a0fc29c9…`, preprod equivalents) with mirror types.
 2. **OQ-3**: pin validity-range units (slots vs POSIX ms) via devnet probe.
-3. **Budgets**: measure core + adapter worst-case execution units on preprod (target ≤60% of tx limits; Gendo reference points: core 35% mem/20% cpu, adapter place ~1–2M mem/order).
+3. **Budgets**: rule-function worst cases already measured offline (adapter 32.2% mem/15.9% cpu, vault 29.3% mem/14.5% cpu of the 16.5M/10B tx limits — inside the ≤60% target; docs/VERIFIED_API_FACTS.md §Execution budget). Still required on preprod: the FULL validator entry (deserialization + witness overhead) and exact placement-tx size (scripts alone are 69.4% of the 16,384 B limit; reference-input mitigation documented).
 4. **Attack replays** on preprod for E1–E19 + E30 where applicable.
 5. Devnet E2E (Yaci): vault lifecycle without Minswap (grant → spend → cap-deny → pause → revoke → sweep).
 
