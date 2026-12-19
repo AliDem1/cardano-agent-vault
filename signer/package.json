@@ -1,6 +1,6 @@
 {
   "name": "cardano-agent-vault-signer",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "Agent-key signer daemon for cardano-agent-vault — holds ONLY the agent allowance key; key material never enters model context",
   "type": "module",
   "license": "MIT",

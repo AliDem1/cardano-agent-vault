@@ -1,6 +1,6 @@
 {
   "name": "cardano-agent-vault-cli",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "Owner/agent CLI for cardano-agent-vault — vault lifecycle, offline limit checks, order building (agent-ready JSON, stable exit codes)",
   "type": "module",
   "license": "MIT",

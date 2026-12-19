@@ -30,11 +30,11 @@ jobs:
           node --import tsx sdk/scripts/gen-vectors.mts
           git diff --exit-code contracts/lib/wire_vectors.test.ak
 
-      - name: Typecheck (all workspaces)
-        run: npm run typecheck --workspaces --if-present
-
-      - name: Build (all workspaces — dist must compile)
+      - name: Build (all workspaces — dist must compile; topological order so cli/mcp resolve the SDK's dist types)
         run: npm run build --workspaces --if-present
+
+      - name: Typecheck (all workspaces — after build: workspace SDK resolution needs sdk/dist types)
+        run: npm run typecheck --workspaces --if-present
 
       - name: Tests (sdk · cli · mcp · signer)
         run: npm test --workspaces --if-present

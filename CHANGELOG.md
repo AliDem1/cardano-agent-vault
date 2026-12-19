@@ -2,6 +2,26 @@
 
 All notable changes to this project. Format follows Keep-a-Changelog; the repo history is part of the audit trail.
 
+## [0.3.5] — 2026-12-19 (CI-breaking bug caught by fresh-clone simulation — fixed)
+
+- **Bug (would have failed every CI run)**: the first-ever fresh-clone CI simulation
+  (clone → `npm install` → exact workflow steps) showed `typecheck` failing with
+  2× TS2307 ("Cannot find module 'cardano-agent-vault-sdk'") on a clean checkout:
+  tsc resolves workspace imports via the `types` condition → `sdk/dist/index.d.ts`,
+  but the workflow ran typecheck BEFORE build. It passed locally only because
+  stale `dist/` from earlier manual builds masked it.
+- **Fix**: `build` now runs before `typecheck` in `verify`, the CI workflow, and
+  the AGENTS.md dev loop. Root `npm run build --workspaces` is topologically
+  ordered (sdk builds before cli/mcp — empirically confirmed), so workspace
+  resolution works on a clean checkout. `paths`-to-source was evaluated and
+  rejected (TS6059 rootDir conflict with `rootDir: "src"`).
+- **Proof**: clean-state `npm run verify` (all `dist/` removed) green; full
+  fresh-clone simulation re-run against the committed state — every workflow
+  step passes.
+- Node runtime check: this machine has Node 22.19.0 only (CI's `node-version: 22`
+  resolves latest 22.x on the runner — the verified combination); git fsck clean.
+- No product-code changes. Version 0.3.4 → 0.3.5.
+
 ## [0.3.4] — 2026-12-19 (OQ-3 RESOLVED — validity-range units pinned)
 
 - **OQ-3 resolved from authoritative sources** (no probe needed for the unit

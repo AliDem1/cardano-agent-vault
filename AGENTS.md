@@ -27,12 +27,13 @@ scripts/                   verify-minswap-real-datums.mjs — OQ-2 real-datum au
 npm install
 npm run contracts:check        # aiken check (84 tests) — fast, offline
 npm run contracts:build        # plutus.json blueprint
-npm run typecheck --workspaces --if-present
+npm run build --workspaces --if-present    # BEFORE typecheck: cli/mcp type resolution
+npm run typecheck --workspaces --if-present   # needs sdk/dist types (root build is topological)
 npm test --workspaces --if-present   # sdk 71 · cli 17 · mcp 8 · signer 6
 node --import tsx examples/dca-bot/plan-bot.mjs --ticks 3   # example smoke
 ```
 
-**Workspace resolution:** cli/mcp import `cardano-agent-vault-sdk` — tests/dev runs need `--conditions=development` (wired into the package scripts; the sdk `exports` map points `development` → `src/index.ts`).
+**Workspace resolution:** cli/mcp import `cardano-agent-vault-sdk` — tests/dev runs need `--conditions=development` (wired into the package scripts; the sdk `exports` map points `development` → `src/index.ts`). **tsc resolves via the `types` condition → `sdk/dist/index.d.ts`**, so `build` must run before `typecheck` (root `build`/`verify`/CI are ordered correctly — a fresh-clone CI simulation caught the wrong order in 0.3.4). Per-workspace builds require dependencies built first; use the root scripts.
 
 ## Wire-vector regeneration (important)
 
