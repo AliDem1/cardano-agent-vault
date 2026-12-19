@@ -2,6 +2,16 @@
 
 All notable changes to this project. Format follows Keep-a-Changelog; the repo history is part of the audit trail.
 
+## [0.3.1] — 2026-12-19 (QA pass: coverage closure + stale-fact corrections)
+
+No behavior changes — verification, coverage, and documentation accuracy only.
+
+- **Koios provider now tested** (mocked fetch — the last module without tests): endpoint URLs, timeout-signal wiring on every request, 429 backoff-then-success, non-429 error surfacing without retry, chunked POSTs under the body cap. SDK 62→67; suites total 182.
+- **Stale script-hash facts corrected**: the E30 fix changed BOTH validator script hashes (vault `7199f806…`→`0b42d370…`, adapter `549695ae…`→`2b860b9e…`); docs were still quoting pre-E30 values. VERIFIED_API_FACTS updated + guidance added (never pin hashes in tests — assert identity + shape).
+- CI step name corrected (83→84 tests); CI YAML parse-verified; blueprint structure verified (Plutus V3, Aiken v1.1.24, 4 handler entries, 56-hex hashes, datum/redeemer schemas present).
+- **Re-verification on the committed state** (this pass): E30 mutation replay (pin disabled → exactly the 3 pin tests flip, exact prediction match, restored clean); empirical probes for both 0.3.0 codec fixes (≥2^64 throws, 31-byte bytestring round-trips, −2^64 boundary, strict fromHex), role sanitization (CLI+signer), CLI fee defaults; no deprecated MCP `Server` imports remain; registry freshness re-checked (aiken 1.1.24 = npm latest = GitHub latest; TS 7.1.2, MCP SDK 1.32.3, commander 15.1.0, tsx, blakejs, zod 4.6.7 all latest); runtime dependency audit still 0 vulnerabilities.
+- Validator-shell direct-call testing investigated and deliberately skipped: Aiken validators are not importable in unit tests; the shells are 5-line pure delegations (compiler-enforced signatures, literal `else → False`), and the generated deserializer path is already proven by the wire vectors.
+
 ## [0.3.0] — 2026-12-19 (latest toolchain/APIs + two codec bugs caught by fuzzing)
 
 ### Bug fixes (found by the new fuzz/boundary tests — verified, not assumed)
