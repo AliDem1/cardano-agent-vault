@@ -2,6 +2,35 @@
 
 All notable changes to this project. Format follows Keep-a-Changelog; the repo history is part of the audit trail.
 
+## [0.3.6] — 2026-12-19 (fix-everything sweep: publish guard, actions, YAML fix, two observations closed from source)
+
+- **Root `package.json` now `private: true`** — monorepo-root accidental-publish
+  guard (was missing; root was publishable by accident).
+- **GitHub Actions bumped to latest majors**: `actions/checkout@v4 → v7`,
+  `actions/setup-node@v4 → v7` (registry-checked latest: v7.0.1 / v7.2.0).
+- **CI YAML syntax error fixed** (introduced by the 0.3.5 step-name edit — an
+  unquoted `": "` inside a step name; the fresh-clone sim runs commands, not the
+  YAML, so it didn't catch this). ci.yml now parse-verified with a YAML parser;
+  step-name colon hazard noted.
+- **Minswap expiry clock RESOLVED FROM SOURCE** (closes the last open OQ-3 item):
+  the frozen Minswap V2 code proves POSIX-ms expiry semantics — `utils.ak` caps
+  validity windows at `10 * 60 * 1000` (ms), derives the "current time"
+  approximation from the validity-range midpoint, and compares order expiry
+  against validity-range-derived times in both the execution and cancellation
+  paths. Minswap order expiry = POSIX ms = the unit our SDK writes. No preprod
+  confirmation needed for units; only E18 liveness remains empirically observable.
+- **Conway tx-body observation RESOLVED**: the map-encoded bodies seen via Koios
+  `/tx_cbor` are the canonical Conway on-chain encoding (Conway CDDL: integer-keyed
+  map + tagged sets — official portal), NOT an indexer artifact and NOT a
+  van-Rossem change (van Rossem = intra-era fork, "no new transaction format").
+  Milestone notes added: tx tooling must handle map bodies + tagged sets; Dijkstra
+  (CIP-167) drops the standalone `valid` bool (3-element form).
+- TODO/FIXME sweep: zero in product code (only hit is inside gitignored stdlib
+  build artifacts). Stale-count sweep: clean (remaining historical counts are
+  correct-as-history CHANGELOG entries). Runtime audit: 0 vulnerabilities.
+  git fsck: clean.
+- Version 0.3.5 → 0.3.6.
+
 ## [0.3.5] — 2026-12-19 (CI-breaking bug caught by fresh-clone simulation — fixed)
 
 - **Bug (would have failed every CI run)**: the first-ever fresh-clone CI simulation

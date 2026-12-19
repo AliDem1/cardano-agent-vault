@@ -167,10 +167,19 @@ modest). Two consequences, both tracked:
   ms with lower-incl/upper-excl semantics; the adapter's expiry check compares
   order expiry (ms) against the tx upper bound (ms) + slack — internally consistent.
   No logic change was needed (all comparisons are unit-agnostic).
-- **Remaining devnet/preprod items** (downgraded from blocker to confirmation):
-  empirical confirmation of the ms conversion (E2E); Minswap's batcher expiry
-  clock is undocumented in the frozen types — confirm on preprod (affects
-  cancel-scheduling liveness (E18) only, never our unit consistency).
+- **Minswap's expiry clock — RESOLVED FROM SOURCE (2026-12-19)**: the frozen
+  Minswap V2 code proves POSIX-ms semantics independently of our OQ-3 finding —
+  `lib/amm_dex_v2/utils.ak` caps the validity window at `10 * 60 * 1000` (a
+  10-minute bound expressed in **milliseconds**), derives `current_time_approximation`
+  as the validity-range midpoint, and compares order `expired_time` against that
+  midpoint (execution path, `pool_validator.ak`) and the validity start
+  (cancellation path, `order_validator.ak` → `must_get_finite_start_validity`).
+  So Minswap order expiry = POSIX ms — the same unit our SDK writes. No preprod
+  confirmation needed for units; only E18 cancel-scheduling liveness remains
+  empirically observable (optional preprod item).
+- **Remaining devnet item** (downgraded from blocker to confirmation): empirical
+  ms-conversion check during E2E (belt-and-suspenders; units are now triple-
+  sourced: official portal + cardano-ledger + Minswap source).
 
 ## OQ-2 REAL-DATUM VERIFICATION (mainnet, 2026-12-19) — GATE RESOLVED
 
@@ -208,10 +217,17 @@ decode with the frozen-release mirror → re-encode and compare.
   unwrap before decoding), `/credential_utxos` (hex payment credentials),
   **5120-byte request-body cap confirmed live** (datum_info needs ≤60 hashes/call;
   matches the chunking in `sdk/src/providers/koios.ts`).
-- Observation (unresolved, no impact here): Koios `/tx_cbor` returned MAP-encoded
-  Conway bodies (`{0: inputs, 1: outputs, 2: fee, 3: ttl}`) for the sampled txs —
-  van-Rossem-era encoding or indexer normalization. Datum verification is
-  unaffected (datum bytes verified identical to originals via hash).
+- Observation RESOLVED (2026-12-19): the MAP-encoded Conway bodies seen via
+  `/tx_cbor` (`{0: inputs(tagged set), 1: outputs, 2: fee, 3: ttl}`, root
+  `[body, wits, valid-bool, aux]`) are the **canonical Conway on-chain encoding**
+  — the Conway CDDL on the official developer portal defines `transaction_body`
+  as an integer-keyed map with tagged sets. It is NOT an indexer artifact and NOT
+  a van-Rossem change (van Rossem, 2026-07-18, epoch 644, protocol 10→11, is an
+  intra-era hard fork that "introduces no new transaction format" — official
+  docs). On-chain milestone note: tx-parsing tooling must handle map bodies +
+  tagged sets; and per CIP-167 the Dijkstra era drops the standalone `valid`
+  bool (3-element standalone form, transitional 4-element decode with `true`
+  only) — relevant when Dijkstra reaches mainnet.
 - Optional audit-time step (marginal): compile `minswap-dex-v2@c3293ad` and diff
   script hashes against the deployed order script — the 451/451 byte-canonical
   match against LIVE orders already proves type compatibility with the deployed
