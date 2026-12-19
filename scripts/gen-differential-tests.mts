@@ -25,7 +25,37 @@ import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
-import { checkAgentSpend, AllowanceDatum, ConfigDatum } from "../sdk/src/index.js";
+import {
+  checkAgentSpend,
+  AllowanceDatum,
+  ConfigDatum,
+  buildSwapExactInOrder,
+  encodeOrderDatumCbor,
+  encode,
+  toHex,
+  scriptAddress,
+} from "../sdk/src/index.js";
+
+// The SDK order-builder's output, encoded to CBOR hex — embedded in the
+// generated adapter-legality test to prove the builder produces datums the
+// adapter's placement rules ACCEPT (closes the builder↔adapter loop).
+const BUILDER_ORDER_HEX = toHex(
+  encode(
+    encodeOrderDatumCbor(
+      buildSwapExactInOrder({
+        pool: { policyId: new Uint8Array([0x0a, 0x11, 0xc3]), assetName: new Uint8Array([0x0b, 0xee]) },
+        aToBDirection: true,
+        swapAmount: 500n,
+        minimumReceive: 1n,
+        cancellerScript: new Uint8Array([0xdd]),
+        vaultAddress: scriptAddress(new Uint8Array([0x11])),
+        maxBatcherFee: 2_000_000n,
+        expiry: 1_500n,
+        maxCancelTip: 500_000n,
+      }),
+    ),
+  ),
+);
 
 const ADA = { policyId: new Uint8Array(0), assetName: new Uint8Array(0) };
 const TXID_HEX = "1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef";
@@ -151,10 +181,12 @@ const header = `/// DIFFERENTIAL MIRROR↔CHAIN TESTS — GENERATED FILE. DO NOT
 use aiken/cbor.{deserialise, serialise}
 use aiken/interval
 use cardano/address.{Address, from_script}
-use cardano/assets.{Assets, ada_asset_name, ada_policy_id, from_lovelace}
+use cardano/assets.{Assets, add, ada_asset_name, ada_policy_id, from_lovelace}
 use cardano/transaction.{InlineDatum, Input, NoDatum, Output, OutputReference, Transaction, placeholder}
-use types.{AdapterGrant, AllowanceDatum, AssetCap, AssetKey, ConfigDatum, VaultDatum, AgentSpend}
+use types.{AdapterGrant, AdapterRef, AllowanceDatum, AssetCap, AssetKey, ConfigDatum, VaultDatum, AgentSpend}
 use vault_logic.{vault_spend}
+use minswap_rules.{placement_ok}
+use minswap_types.{MOrderDatum, PlaceOrder}
 
 const txid: ByteArray = #"0000000000000000000000000000000000000000000000000000000000000000"
 const agent: ByteArray = #"aa"
@@ -212,9 +244,81 @@ fn mk_input(address: Address, value: Assets, vd: Option<VaultDatum>, index: Int)
     output: mk_output(address, value, vd),
   }
 }
+
+fn order_to_data(od: MOrderDatum) -> Data {
+  expect Some(d) = deserialise(serialise(od))
+  d
+}
+
+fn adapter_address() -> Address {
+  from_script(#"dd")
+}
+
+fn order_address() -> Address {
+  from_script(#"ee")
+}
+
+fn trigger_ref() -> OutputReference {
+  OutputReference { transaction_id: txid, output_index: 2 }
+}
 `;
 
-const body = SCENARIOS.map(emitScenario).join("\n");
+function builderLegalityTest(): string {
+  return `
+// ================================================================= builder ↔ adapter legality
+
+test builder_datum_accepted_by_adapter() {
+  // The SDK's buildSwapExactInOrder output (TS-encoded CBOR below) must be
+  // ACCEPTED by the adapter's placement rules — closes the builder↔adapter
+  // loop (the builder is "legal by construction"; this proves it end-to-end
+  // against the real validator rules, not by inspection).
+  let od_hex = #"${BUILDER_ORDER_HEX}"
+  when deserialise(od_hex) is {
+    Some(d) -> {
+      expect od: MOrderDatum = d
+      let grant =
+        AdapterGrant {
+          adapter_script: #"dd",
+          pools: [AssetKey { policy_id: #"0a11c3", asset_name: #"0bee" }],
+          steps: [0],
+          max_batcher_fee: 2_000_000,
+          max_order_ttl: 10_000,
+          max_cancel_tip: 1_000_000,
+        }
+      let allow = AllowanceDatum { ..base_allowance([], []), grants: [grant] }
+      let cfg =
+        ConfigDatum {
+          ..base_config(),
+          adapters: [AdapterRef { adapter_script: #"dd", order_script: #"ee" }],
+        }
+      let tx = Transaction {
+        ..placeholder,
+        inputs: [
+          mk_input(vault_address(), from_lovelace(100_000_000), Some(VaultDatum.Allowance(allow)), 0),
+          mk_input(adapter_address(), from_lovelace(1_500_000), None, 2),
+        ],
+        reference_inputs: [mk_input(vault_address(), from_lovelace(2_000_000), Some(VaultDatum.Config(cfg)), 1)],
+        outputs: [
+          Output {
+            address: order_address(),
+            value: from_lovelace(3_000_000) |> add(#"0a11c3", #"0bee", 500),
+            datum: InlineDatum(order_to_data(od)),
+            reference_script: None,
+          },
+          mk_output(adapter_address(), from_lovelace(1_500_000), None),
+        ],
+        extra_signatories: [agent],
+        validity_range: interval.between(1_000, 2_000),
+      }
+      placement_ok(None, PlaceOrder, trigger_ref(), tx)
+    }
+    None -> False
+  }
+}
+`;
+}
+
+const body = SCENARIOS.map(emitScenario).join("\n") + "\n" + builderLegalityTest();
 const out = header + body + "\n";
 
 const outPath = join(dirname(fileURLToPath(import.meta.url)), "../contracts/lib/differential.test.ak");

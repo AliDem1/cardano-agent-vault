@@ -2,6 +2,26 @@
 
 All notable changes to this project. Format follows Keep-a-Changelog; the repo history is part of the audit trail.
 
+## [0.3.10] — 2026-12-19 (builder↔adapter legality proof + fix re-verification)
+
+Closes the last untested loop and re-verifies the previous fix:
+
+- **Builder↔adapter legality differential** (`builder_datum_accepted_by_adapter`,
+  in `contracts/lib/differential.test.ak`): the SDK's `buildSwapExactInOrder`
+  output is now embedded (as TS-encoded CBOR) into a valid placement scenario
+  and asserted ACCEPTED by the adapter's `placement_ok` — proving the builder
+  produces legal order datums end-to-end, not just "by construction".
+  **Mutation-verified meaningful**: forcing the builder to emit an illegal
+  datum (`killable: false`) turns the test red; restoring turns it green.
+- **Previous fix re-verified (mutation)**: reverting the 0.3.9 zero-outflow
+  mirror fix flips *exactly* `diff_zero_outflow` — the differential test
+  guards the fix; restored clean.
+- Differential suite: 14 → **15** tests; contracts 105 → **106** (47 vault +
+  33 adapter + 7 encoding + 4 wire + 15 differential); grand total **215**.
+  Docs synced (README, AUDIT_SCOPE, counts).
+- No product-code changes (test infrastructure + docs only).
+- Version 0.3.9 → 0.3.10.
+
 ## [0.3.9] — 2026-12-19 (differential mirror↔chain testing: the last systematic cross-check)
 
 The TS limit mirror (`sdk/src/limits.ts`) is advisory; the Aiken validator is

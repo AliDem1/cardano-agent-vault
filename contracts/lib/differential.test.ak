@@ -10,10 +10,12 @@
 use aiken/cbor.{deserialise, serialise}
 use aiken/interval
 use cardano/address.{Address, from_script}
-use cardano/assets.{Assets, ada_asset_name, ada_policy_id, from_lovelace}
+use cardano/assets.{Assets, add, ada_asset_name, ada_policy_id, from_lovelace}
 use cardano/transaction.{InlineDatum, Input, NoDatum, Output, OutputReference, Transaction, placeholder}
-use types.{AdapterGrant, AllowanceDatum, AssetCap, AssetKey, ConfigDatum, VaultDatum, AgentSpend}
+use types.{AdapterGrant, AdapterRef, AllowanceDatum, AssetCap, AssetKey, ConfigDatum, VaultDatum, AgentSpend}
 use vault_logic.{vault_spend}
+use minswap_rules.{placement_ok}
+use minswap_types.{MOrderDatum, PlaceOrder}
 
 const txid: ByteArray = #"0000000000000000000000000000000000000000000000000000000000000000"
 const agent: ByteArray = #"aa"
@@ -70,6 +72,23 @@ fn mk_input(address: Address, value: Assets, vd: Option<VaultDatum>, index: Int)
     output_reference: OutputReference { transaction_id: txid, output_index: index },
     output: mk_output(address, value, vd),
   }
+}
+
+fn order_to_data(od: MOrderDatum) -> Data {
+  expect Some(d) = deserialise(serialise(od))
+  d
+}
+
+fn adapter_address() -> Address {
+  from_script(#"dd")
+}
+
+fn order_address() -> Address {
+  from_script(#"ee")
+}
+
+fn trigger_ref() -> OutputReference {
+  OutputReference { transaction_id: txid, output_index: 2 }
 }
 
 /// baseline_ok: 10 ADA spend under 50/100 caps, fee under max, validity in window
@@ -463,3 +482,55 @@ test diff_negative_outflow() {
   }
   vault_spend(Some(VaultDatum.Allowance(allow)), AgentSpend, tx) == False
 }
+
+// ================================================================= builder ↔ adapter legality
+
+test builder_datum_accepted_by_adapter() {
+  // The SDK's buildSwapExactInOrder output (TS-encoded CBOR below) must be
+  // ACCEPTED by the adapter's placement rules — closes the builder↔adapter
+  // loop (the builder is "legal by construction"; this proves it end-to-end
+  // against the real validator rules, not by inspection).
+  let od_hex = #"d8799fd87b9f41ddffd8799fd87a9f4111ffd87a80ffd87980d8799fd87a9f4111ffd87a80ffd87980d8799f430a11c3420beeffd8799fd87a80d8799f1901f4ff01d87a80ff1a001e8480d8799f9f1905dc1a0007a120ffffff"
+  when deserialise(od_hex) is {
+    Some(d) -> {
+      expect od: MOrderDatum = d
+      let grant =
+        AdapterGrant {
+          adapter_script: #"dd",
+          pools: [AssetKey { policy_id: #"0a11c3", asset_name: #"0bee" }],
+          steps: [0],
+          max_batcher_fee: 2_000_000,
+          max_order_ttl: 10_000,
+          max_cancel_tip: 1_000_000,
+        }
+      let allow = AllowanceDatum { ..base_allowance([], []), grants: [grant] }
+      let cfg =
+        ConfigDatum {
+          ..base_config(),
+          adapters: [AdapterRef { adapter_script: #"dd", order_script: #"ee" }],
+        }
+      let tx = Transaction {
+        ..placeholder,
+        inputs: [
+          mk_input(vault_address(), from_lovelace(100_000_000), Some(VaultDatum.Allowance(allow)), 0),
+          mk_input(adapter_address(), from_lovelace(1_500_000), None, 2),
+        ],
+        reference_inputs: [mk_input(vault_address(), from_lovelace(2_000_000), Some(VaultDatum.Config(cfg)), 1)],
+        outputs: [
+          Output {
+            address: order_address(),
+            value: from_lovelace(3_000_000) |> add(#"0a11c3", #"0bee", 500),
+            datum: InlineDatum(order_to_data(od)),
+            reference_script: None,
+          },
+          mk_output(adapter_address(), from_lovelace(1_500_000), None),
+        ],
+        extra_signatories: [agent],
+        validity_range: interval.between(1_000, 2_000),
+      }
+      placement_ok(None, PlaceOrder, trigger_ref(), tx)
+    }
+    None -> False
+  }
+}
+
