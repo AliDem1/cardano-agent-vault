@@ -71,6 +71,12 @@ const ALLOWANCE: AllowanceDatum = {
 const VALID_VAULT: VaultDatum = { kind: "Allowance", allowance: ALLOWANCE };
 const VALID_BYTES = fromHex(encodeVaultDatumHex(VALID_VAULT));
 
+// Both datum variants get mutation/truncation fuzzing — the Config decode
+// branch (alt 0) is otherwise only hit by chance via random garbage.
+const VALID_CONFIG: VaultDatum = { kind: "Config", config: CONFIG };
+const VALID_CONFIG_BYTES = fromHex(encodeVaultDatumHex(VALID_CONFIG));
+const VALID_BYTES_ALL = [VALID_BYTES, VALID_CONFIG_BYTES];
+
 const ORDER = buildSwapExactInOrder({
   pool: { policyId: fromHex("0a11c3"), assetName: fromHex("0bee") },
   aToBDirection: true,
@@ -112,28 +118,32 @@ test("domain fuzz: 2000 random byte strings — rejected cleanly or stable", () 
   }
 });
 
-test("domain fuzz: 2000 byte-flip mutations of a valid datum — rejected cleanly or stable", () => {
-  for (let i = 0; i < 2000; i++) {
-    const bytes = new Uint8Array(VALID_BYTES);
-    const flips = 1 + Math.floor(rnd() * 3);
-    for (let f = 0; f < flips; f++) {
-      const pos = Math.floor(rnd() * bytes.length);
-      bytes[pos] = (bytes[pos] + 1 + Math.floor(rnd() * 255)) & 0xff;
+test("domain fuzz: 2000 byte-flip mutations per datum variant — rejected cleanly or stable", () => {
+  for (const [vi, valid] of VALID_BYTES_ALL.entries()) {
+    for (let i = 0; i < 2000; i++) {
+      const bytes = new Uint8Array(valid);
+      const flips = 1 + Math.floor(rnd() * 3);
+      for (let f = 0; f < flips; f++) {
+        const pos = Math.floor(rnd() * bytes.length);
+        bytes[pos] = (bytes[pos] + 1 + Math.floor(rnd() * 255)) & 0xff;
+      }
+      rejectsOrStable(bytes, `flip#v${vi}-${i}`);
     }
-    rejectsOrStable(bytes, `flip#${i}`);
   }
 });
 
-test("domain fuzz: every truncation of a valid datum rejects (canonical encodings never complete early)", () => {
-  for (let cut = 0; cut < VALID_BYTES.length; cut++) {
-    let threw = false;
-    try {
-      decodeVaultDatum(VALID_BYTES.slice(0, cut));
-    } catch (e) {
-      threw = true;
-      assert.ok(!(e instanceof TypeError), `cut=${cut} leaked TypeError`);
+test("domain fuzz: every truncation of each valid datum variant rejects (canonical encodings never complete early)", () => {
+  for (const [vi, valid] of VALID_BYTES_ALL.entries()) {
+    for (let cut = 0; cut < valid.length; cut++) {
+      let threw = false;
+      try {
+        decodeVaultDatum(valid.slice(0, cut));
+      } catch (e) {
+        threw = true;
+        assert.ok(!(e instanceof TypeError), `cut=v${vi}-${cut} leaked TypeError`);
+      }
+      assert.ok(threw, `cut=v${vi}-${cut}/${valid.length} must reject`);
     }
-    assert.ok(threw, `cut=${cut}/${VALID_BYTES.length} must reject`);
   }
 });
 

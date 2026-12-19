@@ -35,8 +35,11 @@ async function connectedClient(): Promise<Client> {
   return client;
 }
 
-function textOf(result: { content?: Array<{ type: string; text?: string }> }): Record<string, unknown> {
-  const text = result.content?.find((c) => c.type === "text")?.text ?? "{}";
+function textOf(result: unknown): Record<string, unknown> {
+  // Accept the rich callTool result shape (content is a union incl. annotations/_meta);
+  // narrow internally rather than over-constraining the parameter type.
+  const content = (result as { content?: Array<{ type?: string; text?: string }> }).content;
+  const text = content?.find((c) => c.type === "text")?.text ?? "{}";
   return JSON.parse(text) as Record<string, unknown>;
 }
 

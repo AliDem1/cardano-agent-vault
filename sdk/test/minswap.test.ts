@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { cBool, cConstr, cInt, decode, encode, fromHex, toHex } from "../src/cbor.js";
+import { decode, encode, fromHex, toHex } from "../src/cbor.js";
 import {
   ADA_KEY,
   MAddress,

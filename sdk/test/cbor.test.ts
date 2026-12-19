@@ -179,7 +179,7 @@ test("nested structure round-trip", () => {
   // Constr(0, [ bytes, list[constr(1,[int])], bool ])
   const v = cConstr(0, [
     cBytes(fromHex("1122")),
-    cList([cConstr(1, [cInt(7n)]), cList([], false)]),
+    cList([cConstr(1, [cInt(7n)]), cList([])]),
     cBool(false),
   ]);
   assert.deepEqual(decode(encode(v)), v);

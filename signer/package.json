@@ -1,7 +1,7 @@
 {
   "name": "cardano-agent-vault-signer",
-  "version": "0.3.10",
-  "description": "Agent-key signer daemon for cardano-agent-vault — holds ONLY the agent allowance key; key material never enters model context",
+  "version": "0.3.11",
+  "description": "Agent-key signer daemon for cardano-agent-vault \u2014 holds ONLY the agent allowance key; key material never enters model context",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -9,7 +9,12 @@
     "url": "https://github.com/AliDem1/cardano-agent-vault.git",
     "directory": "signer"
   },
-  "keywords": ["cardano", "ed25519", "signer", "ai-agents"],
+  "keywords": [
+    "cardano",
+    "ed25519",
+    "signer",
+    "ai-agents"
+  ],
   "engines": {
     "node": ">=22.0.0"
   },
@@ -22,10 +27,13 @@
       "import": "./dist/index.js"
     }
   },
-  "files": ["dist", "README.md"],
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "scripts": {
     "build": "tsc",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "test": "node --import tsx --test test/*.test.ts"
   },
   "dependencies": {

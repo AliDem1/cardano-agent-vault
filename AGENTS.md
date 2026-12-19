@@ -31,7 +31,7 @@ npm run contracts:check        # aiken check (106 tests) — fast, offline
 npm run contracts:build        # plutus.json blueprint
 npm run build --workspaces --if-present    # BEFORE typecheck: cli/mcp type resolution
 npm run typecheck --workspaces --if-present   # needs sdk/dist types (root build is topological)
-npm test --workspaces --if-present   # sdk 73 · cli 22 · mcp 8 · signer 6
+npm test --workspaces --if-present   # sdk 76 · cli 22 · mcp 8 · signer 7
 node --import tsx examples/dca-bot/plan-bot.mjs --ticks 3   # example smoke
 ```
 
