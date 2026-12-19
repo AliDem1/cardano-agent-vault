@@ -137,11 +137,18 @@ test("invariant: tx cap without window entry is flagged", () => {
   assert.ok(codes(f).includes("INVARIANT_MISSING_WINDOW_CAP"));
 });
 
-test("non-positive outflow entries are flagged", () => {
-  const f = checkAgentSpend(fixtureAllowance(), fixtureConfig(), proposal({
+test("negative outflow is flagged; zero outflow is a no-op (chain parity)", () => {
+  // Negative delta = value creation → validator rejects (no_creation).
+  const neg = checkAgentSpend(fixtureAllowance(), fixtureConfig(), proposal({
+    outflows: new Map([[ADA_HEX, -1n]]),
+  }));
+  assert.ok(codes(neg).includes("NONPOSITIVE_OUTFLOW"));
+  // Zero delta = no outflow → validator excludes it (no cap needed) and
+  // accepts; the mirror must NOT flag it (differential-test parity).
+  const zero = checkAgentSpend(fixtureAllowance(), fixtureConfig(), proposal({
     outflows: new Map([[ADA_HEX, 0n]]),
   }));
-  assert.ok(codes(f).includes("NONPOSITIVE_OUTFLOW"));
+  assert.deepEqual(codes(zero), []);
 });
 
 test("projectedWindowSpent merges old + delta (validator parity)", () => {

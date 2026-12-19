@@ -103,10 +103,17 @@ export function checkAgentSpend(
   const txCaps = capIndex(allowance.txCaps);
   const spentIndex = capIndex(allowance.windowSpent);
   for (const [hex, delta] of proposal.outflows) {
-    if (delta <= 0n) {
-      findings.push({ code: "NONPOSITIVE_OUTFLOW", message: `outflow for ${hex} must be positive (${delta})` });
+    // Negative delta = continuation exceeds input = value creation → the
+    // validator's no_creation check rejects it (finding maps 1:1).
+    if (delta < 0n) {
+      findings.push({ code: "NONPOSITIVE_OUTFLOW", message: `outflow for ${hex} must not be negative (${delta})` });
       continue;
     }
+    // Zero delta = no outflow for this asset → the validator EXCLUDES it from
+    // the deltas (no cap entry needed) and accepts. Flagging it would violate
+    // the mirror's "findings map 1:1 to validator rejections" contract
+    // (found by the differential mirror↔chain test, diff_zero_outflow).
+    if (delta === 0n) continue;
     const txCap = txCaps.get(hex);
     if (txCap === undefined) {
       findings.push({

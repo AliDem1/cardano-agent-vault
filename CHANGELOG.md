@@ -2,6 +2,36 @@
 
 All notable changes to this project. Format follows Keep-a-Changelog; the repo history is part of the audit trail.
 
+## [0.3.9] — 2026-12-19 (differential mirror↔chain testing: the last systematic cross-check)
+
+The TS limit mirror (`sdk/src/limits.ts`) is advisory; the Aiken validator is
+the enforcer. Their contract — "every finding maps 1:1 to a validator
+rejection, so an offline ok never contradicts an on-chain accept" — was
+previously enforced only by inspection. It is now **mechanically checked**:
+
+- **New differential test infrastructure**: `scripts/gen-differential-tests.mts`
+  computes the mirror's verdict for a 14-scenario matrix (tx/window caps,
+  missing caps, fee, pause, window, invariant, three inclusive boundaries,
+  zero/negative outflow) and emits `contracts/lib/differential.test.ak` — a
+  self-contained Aiken test per scenario asserting `vault_spend` equals the
+  mirror's verdict. Green == mirror and chain agree. CI drift-guards the
+  generated file (regenerate + diff, same pattern as wire vectors).
+- **Real mirror bug found & fixed by the differential test**: `zero_outflow`
+  diverged — the mirror flagged delta==0 as `NONPOSITIVE_OUTFLOW`, but the
+  chain EXCLUDES delta==0 from the deltas (no outflow → no cap needed →
+  accepts). The mirror violated its own 1:1 contract. Fixed: the mirror now
+  flags only delta<0 (value creation → `no_creation` rejects) and treats
+  delta==0 as a no-op. The limits test was updated to pin both sides.
+  (The chain was right; the advisory mirror was wrong — the safe direction,
+  but a real divergence the differential test exists to catch.)
+- Generator polish: removed unused Aiken constants (warnings); fixed the
+  generated `mk_output` to the proven multi-line `when` form (single-line
+  `when` in a record field breaks Aiken's parser).
+- Suites: contracts 91→**105** (+14 differential), grand total 200→**214**.
+  Docs synced (README, AGENTS repo map + invariant list, AUDIT_SCOPE, RFP,
+  CI step name + drift-guard step).
+- Version 0.3.8 → 0.3.9.
+
 ## [0.3.8] — 2026-12-19 (full-file + full-feature sweep: every file read, every feature exercised)
 
 Exhaustive pass: all 68 tracked files read/reviewed, and a one-shot feature

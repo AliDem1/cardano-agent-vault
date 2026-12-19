@@ -19,7 +19,7 @@ jobs:
       - name: Install
         run: npm install
 
-      - name: Contracts (aiken check — 91 tests)
+      - name: Contracts (aiken check — 105 tests)
         run: npm run contracts:check
 
       - name: Contracts build (blueprint)
@@ -29,6 +29,11 @@ jobs:
         run: |
           node --import tsx sdk/scripts/gen-vectors.mts
           git diff --exit-code contracts/lib/wire_vectors.test.ak
+
+      - name: Differential-test drift guard (regenerate + diff)
+        run: |
+          node --import tsx scripts/gen-differential-tests.mts
+          git diff --exit-code contracts/lib/differential.test.ak
 
       - name: Build (all workspaces — dist must compile; topological order so cli/mcp resolve the SDK's dist types)
         run: npm run build --workspaces --if-present
