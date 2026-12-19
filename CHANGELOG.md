@@ -2,6 +2,41 @@
 
 All notable changes to this project. Format follows Keep-a-Changelog; the repo history is part of the audit trail.
 
+## [0.3.7] — 2026-12-19 (adversarial rule review: E31 trigger-token escape found & fixed)
+
+Deep adversarial review of the rule set (beyond re-running the suite) found and
+fixed a real escape path, plus one mirror divergence and two coverage gaps:
+
+- **E31 — trigger-token escape (contract fix, RED→GREEN→mutation-proven)**:
+  `trigger_replaced` bounded only ADA. A token-bearing trigger UTxO (owner
+  misconfig / out-of-band send to the adapter address) could route its tokens
+  to non-adapter outputs — escaping allowance-cap application entirely (the
+  vault accounting only bounds allowance-input outflows). **Fix**: the adapter
+  now requires every non-ADA trigger asset to be preserved in adapter-address
+  outputs (aggregate ≥ trigger qty); the ADA rule is byte-identical (minimal
+  audit diff). Ledger conservation ⇒ only the spender's own inbound tokens
+  could leak; trigger-borne tokens cannot. ADA-only triggers (the norm) are
+  unaffected. Regressions: `placement_trigger_tokens_must_not_escape` (proven
+  RED against the old rule; mutation-disabling the preservation flips exactly
+  this test) + `placement_trigger_tokens_preserved_in_cycle_accepted`
+  (positive control). Adapter script hash `87a66b0c…` → `85e17e7f…` (vault
+  unchanged — fix is adapter-only). Threat register: E31 added.
+- **Outflow-key case divergence (SDK fix)**: `outflowsFromJson` kept keys raw,
+  so an UPPERCASE asset key produced a false `CAP_MISSING` rejection while the
+  lowercase equivalent passed — the mirror diverged from the chain (on-chain
+  rules compare case-free bytes). Verified by probe, then fixed: keys normalize
+  to canonical lowercase `assetKeyHex` form; case-variant collisions SUM (never
+  silently drop a quantity). Two regression tests.
+- **Boundary coverage gaps closed**: `agent_spend_fee_exactly_at_max_accepted`
+  (pins the inclusive `fee <= max_fee` boundary) and `co_signed_paused_refused`
+  (pause blocks the co-signed escalation path too). Reference-input and
+  validity-boundary cases were verified already covered (two-config-refs test;
+  the happy path uses exactly `[window_start, window_end]`).
+- Suites: contracts 84→**88** (45 vault + 32 adapter + 7 encoding + 4 wire),
+  TS 102→**104** (sdk 73). Total **192**. Docs synced (THREAT_MODEL E31,
+  AUDIT_SCOPE, VERIFIED_API_FACTS hash, AGENTS invariant #15, RFP, README).
+- Version 0.3.6 → 0.3.7.
+
 ## [0.3.6] — 2026-12-19 (fix-everything sweep: publish guard, actions, YAML fix, two observations closed from source)
 
 - **Root `package.json` now `private: true`** — monorepo-root accidental-publish

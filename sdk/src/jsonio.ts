@@ -196,10 +196,20 @@ export function redeemerFromJson(j: unknown): VaultRedeemer {
 
 // ---------------------------------------------------------------- outflows
 
-/** Outflows JSON: { "<policyHex>.<nameHex>": "<decimal>" } — ADA key is ".". */
+/** Outflows JSON: { "<policyHex>.<nameHex>": "<decimal>" } — ADA key is ".".
+ *
+ * Keys are normalized to the canonical `assetKeyHex` form (lowercase) so case
+ * variants of the same asset match cap entries (the on-chain rules compare
+ * bytes, which are case-free — the mirror must not diverge). Case-variant
+ * collisions SUM (never silently drop a quantity); exact duplicates cannot
+ * reach here (JSON parsing collapses them). */
 export function outflowsFromJson(j: unknown): Map<string, bigint> {
   const o = needObject(j, "outflows");
   const m = new Map<string, bigint>();
-  for (const [k, v] of Object.entries(o)) m.set(k, needBigInt(v, `outflows[${k}]`));
+  for (const [k, v] of Object.entries(o)) {
+    const key = k.toLowerCase();
+    const val = needBigInt(v, `outflows[${k}]`);
+    m.set(key, (m.get(key) ?? 0n) + val);
+  }
   return m;
 }

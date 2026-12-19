@@ -17,6 +17,7 @@
 3. **`lib/minswap_types.ak`** — mirror of Minswap V2 wire schema (`minswap-dex-v2@c3293ad`, v2.0.0 official release; repo verified frozen). All 11 OrderStep variants mirrored for decode fidelity.
 4. **`lib/minswap_rules.ak` + `validators/minswap_adapter.ak`** — place-only adapter:
    - Trigger design: spending a UTxO at the adapter address; own hash extracted from the trigger input's address credential; replacement trigger required (≥ lovelace).
+   - **E31 trigger-token preservation**: the trigger cycle bounds ADA (single replacement output ≥ trigger lovelace) AND every non-ADA trigger asset (aggregate across adapter-address outputs ≥ trigger qty) — tokens cannot leak from token-bearing triggers into cap-free outputs.
    - Order rules R1–R8 (SPEC §6.3): exact-schema decode (crash = reject), canceller = `OAMWithdrawScript(our_hash)`, receivers = vault address, step ∈ grant ∩ {SwapExactIn, killable}, pool allowlist, fee bounds, expiry bounds + tip cap, no reference script, single non-ADA asset with amount match, ≥1 order, ADA ≥ batcher fee.
    - Config/allowance/grant discovery with the same guards as the vault, including the E30 `config_pinned_ok` check (`placement_pinned_config_required`).
 
@@ -37,12 +38,12 @@
 
 ## Evidence bundled with the code
 
-- **Contracts: 84/84 green** (`aiken check`): 43 vault (rule matrix incl. every deny path + E30 attack regressions), 30 adapter (placement matrix incl. crash-on-malformed via `fail` test + config pin + **all-11-OrderStep-variant mirror round-trip**), 7 encoding-convention pins, **4 TS↔Aiken wire vectors** (generated; drift-guarded in CI).
-- **TypeScript: 102/102 green** — sdk 71 (codec goldens vs Aiken vectors + CSL cross-checks, datum round-trips, limit matrix, builder/formula, jsonio round-trips, **codec fuzz/boundary/range tests**, **domain fuzz (clean-reject-or-stable property on the money decoders)**, **mocked-Koios provider tests**), cli 17 (exit codes + JSON contracts + input-validation regressions), mcp 8 (real-client handshake + validation regressions), signer 6 (key integrity + role validation).
+- **Contracts: 88/88 green** (`aiken check`): 45 vault (rule matrix incl. every deny path + E30 attack regressions), 32 adapter (placement matrix incl. crash-on-malformed via `fail` test + config pin + **all-11-OrderStep-variant mirror round-trip**), 7 encoding-convention pins, **4 TS↔Aiken wire vectors** (generated; drift-guarded in CI).
+- **TypeScript: 104/104 green** — sdk 73 (codec goldens vs Aiken vectors + CSL cross-checks, datum round-trips, limit matrix, builder/formula, jsonio round-trips, **codec fuzz/boundary/range tests**, **domain fuzz (clean-reject-or-stable property on the money decoders)**, **mocked-Koios provider tests**), cli 17 (exit codes + JSON contracts + input-validation regressions), mcp 8 (real-client handshake + validation regressions), signer 6 (key integrity + role validation).
 - Gate tests: `datum_constr_indices` (constr-index assumptions), `order_datum_roundtrip` (mirror encode/decode), wire vectors (TS bytes decode through the generated on-chain deserializer to field-identical values — allowance, config, full order datum, redeemer).
 - **Encoding ground truth** (docs/VERIFIED_API_FACTS.md): compact constr tags; Aiken Option inversion; **Bool = Constr(1/0,[]) — f4/f5 are never Plutus Data**; tuples-as-lists — all CSL-cross-verified.
 - Blueprint: `plutus.json` (gitignored; `aiken build` reproduces; hashes recorded in VERIFIED_API_FACTS.md).
-- Threat register with per-edge dispositions: `docs/THREAT_MODEL.md` (E1–E30 + OQ-1/2/3 gates).
+- Threat register with per-edge dispositions: `docs/THREAT_MODEL.md` (E1–E31 + OQ-1/2/3 gates).
 - Example: `examples/dca-bot/plan-bot.mjs` runs the offline pipeline end-to-end (limits → formula → 100-byte order datum).
 
 ## Pending pre-audit measurements (blockers for mainnet, not for audit kickoff)

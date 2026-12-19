@@ -12,7 +12,7 @@
 use aiken/cbor.{deserialise, serialise}
 use aiken/interval
 use cardano/address.{Address, Script, from_script, from_verification_key}
-use cardano/assets.{AssetName, PolicyId, Assets, add, from_lovelace}
+use cardano/assets.{AssetName, PolicyId, Assets, add, from_asset, from_lovelace}
 use cardano/transaction.{
   InlineDatum, Input, NoDatum, Output, OutputReference, Transaction, placeholder,
 }
@@ -324,6 +324,79 @@ test placement_pinned_config_required() {
     reference_inputs: [mk_input_at(vault_address(), from_lovelace(cfg_ada), Some(VaultDatum.Config(base_config())), 9)],
   }
   placement_ok(None, PlaceOrder, trigger_ref(), planted) == False
+}
+
+// ================================================================= E31 trigger tokens
+
+test placement_trigger_tokens_must_not_escape() {
+  // E31: a trigger input can hold non-ADA assets (owner misconfig or an
+  // out-of-band send to the adapter address). The replacement rule bounded
+  // ONLY ADA — tokens routed to non-adapter outputs escape allowance-cap
+  // application entirely. A placement spending a token-bearing trigger
+  // without preserving its tokens in adapter-address outputs must REJECT.
+  let tok = AssetKey { policy_id: pool_policy, asset_name: pool_name }
+  let trigger_with_tokens =
+    mk_input_at(
+      adapter_address(),
+      from_lovelace(trigger_lovelace) |> add(tok.policy_id, tok.asset_name, 500),
+      None,
+      2,
+    )
+  let od = valid_order(swap_qty)
+  let tx = Transaction {
+    ..placeholder,
+    inputs: [
+      mk_input_at(vault_address(), from_lovelace(allow_ada), Some(VaultDatum.Allowance(base_allowance())), 0),
+      trigger_with_tokens,
+    ],
+    reference_inputs: [
+      mk_input_at(vault_address(), from_lovelace(cfg_ada), Some(VaultDatum.Config(base_config())), 1),
+    ],
+    outputs: [
+      mk_order_output(od, valid_order_value(swap_qty), False),
+      mk_output_at(adapter_address(), from_lovelace(trigger_lovelace)),
+      mk_output_at(from_verification_key(#"99"), from_asset(tok.policy_id, tok.asset_name, 500)),
+    ],
+    extra_signatories: [agent],
+    validity_range: interval.between(1_000, 2_000),
+  }
+  placement_ok(None, PlaceOrder, trigger_ref(), tx) == False
+}
+
+test placement_trigger_tokens_preserved_in_cycle_accepted() {
+  // Positive control: same token-bearing trigger, but the replacement
+  // output carries the tokens at the adapter address (tokens stay in the
+  // trigger cycle) → accepted. Guards that the E31 fix does not reject
+  // legitimate preservation.
+  let tok = AssetKey { policy_id: pool_policy, asset_name: pool_name }
+  let trigger_with_tokens =
+    mk_input_at(
+      adapter_address(),
+      from_lovelace(trigger_lovelace) |> add(tok.policy_id, tok.asset_name, 500),
+      None,
+      2,
+    )
+  let od = valid_order(swap_qty)
+  let tx = Transaction {
+    ..placeholder,
+    inputs: [
+      mk_input_at(vault_address(), from_lovelace(allow_ada), Some(VaultDatum.Allowance(base_allowance())), 0),
+      trigger_with_tokens,
+    ],
+    reference_inputs: [
+      mk_input_at(vault_address(), from_lovelace(cfg_ada), Some(VaultDatum.Config(base_config())), 1),
+    ],
+    outputs: [
+      mk_order_output(od, valid_order_value(swap_qty), False),
+      mk_output_at(
+        adapter_address(),
+        from_lovelace(trigger_lovelace) |> add(tok.policy_id, tok.asset_name, 500),
+      ),
+    ],
+    extra_signatories: [agent],
+    validity_range: interval.between(1_000, 2_000),
+  }
+  placement_ok(None, PlaceOrder, trigger_ref(), tx)
 }
 
 // ================================================================= canceller (R2, E2)

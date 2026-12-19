@@ -284,6 +284,13 @@ test agent_spend_fee_over_max() {
   vault_spend(simple_datum(), AgentSpend, tx) == False
 }
 
+test agent_spend_fee_exactly_at_max_accepted() {
+  // Inclusive boundary: fee == max_fee must PASS (rule is fee <= max_fee).
+  // Pins the boundary so a future ` < ` regression is caught.
+  let tx = Transaction { ..simple_tx(), fee: 200_000 }
+  vault_spend(simple_datum(), AgentSpend, tx)
+}
+
 test agent_spend_no_continuation() {
   let tx = Transaction { ..simple_tx(), outputs: [] }
   vault_spend(simple_datum(), AgentSpend, tx) == False
@@ -455,6 +462,14 @@ test co_signed_agent_alone_insufficient() {
 test co_signed_refuses_orders() {
   // Slice-1 rule: the co-signed path refuses order destinations
   let tx = std_tx(10_000_000, [agent, owner1], True, True, base_config(), [ada_cap(50_000_000)], [ada_cap(100_000_000)], 0)
+  vault_spend(simple_datum(), CoSignedSpend, tx) == False
+}
+
+test co_signed_paused_refused() {
+  // Pause is the owner's kill switch — it blocks the co-signed escalation
+  // path too (not just plain AgentSpend). Owner sigs present, but paused.
+  let paused_cfg = ConfigDatum { ..base_config(), paused: True }
+  let tx = std_tx(10_000_000, [agent, owner1], False, False, paused_cfg, [ada_cap(50_000_000)], [ada_cap(100_000_000)], 0)
   vault_spend(simple_datum(), CoSignedSpend, tx) == False
 }
 

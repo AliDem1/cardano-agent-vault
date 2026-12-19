@@ -192,10 +192,49 @@ fn order_valid(
 /// The trigger cycle: the spent trigger UTxO must be replaced by an output
 /// at the adapter address carrying at least its lovelace (self-sustaining
 /// triggers; extra trigger outputs are allowed, fewer is not).
+///
+/// E31: non-ADA assets of the spent trigger must ALSO stay in the cycle —
+/// the aggregate across adapter-address outputs must cover the trigger's
+/// per-asset quantity. Otherwise tokens could leak to non-adapter outputs
+/// and escape allowance-cap application. (Ledger conservation + this rule ⇒
+/// only the spender's own inbound tokens could leak; trigger-borne tokens
+/// cannot.) ADA-only triggers (the norm) are unaffected: empty asset list.
 fn trigger_replaced(tx: Transaction, trigger: Input, our_hash: ByteArray) -> Bool {
   let addr = from_script(our_hash)
   let needed = lovelace_of(trigger.output.value)
-  list.any(tx.outputs, fn(o) { o.address == addr && lovelace_of(o.value) >= needed })
+  // ADA: a single replacement output at the adapter address covers the
+  // trigger (semantics unchanged from the original rule).
+  let ada_replaced =
+    list.any(tx.outputs, fn(o) { o.address == addr && lovelace_of(o.value) >= needed })
+  let adapter_outs = list.filter(tx.outputs, fn(o) { o.address == addr })
+  let trigger_assets = filter_non_ada(flatten(trigger.output.value))
+  ada_replaced && all_trigger_assets_preserved(adapter_outs, trigger_assets)
+}
+
+/// E31: every non-ADA trigger asset must appear in adapter-address outputs
+/// with aggregate quantity ≥ the trigger's (explicit empty base case — E26).
+fn all_trigger_assets_preserved(
+  adapter_outs: List<Output>,
+  need: List<(PolicyId, AssetName, Int)>,
+) -> Bool {
+  when need is {
+    [] -> True
+    [(p, n, q), ..rest] ->
+      total_asset_qty(adapter_outs, p, n) >= q && all_trigger_assets_preserved(adapter_outs, rest)
+  }
+}
+
+/// Aggregate quantity of (policy, name) across the given outputs.
+fn total_asset_qty(outs: List<Output>, p: PolicyId, n: AssetName) -> Int {
+  list.foldr(outs, 0, fn(o, acc) { acc + qty_in_flat(flatten(o.value), p, n) })
+}
+
+fn qty_in_flat(flat: List<(PolicyId, AssetName, Int)>, p: PolicyId, n: AssetName) -> Int {
+  when flat is {
+    [] -> 0
+    [(pp, nn, q), ..rest] ->
+      if pp == p && nn == n { q + qty_in_flat(rest, p, n) } else { qty_in_flat(rest, p, n) }
+  }
 }
 
 // ================================================================= order rules (SPEC §6.3)

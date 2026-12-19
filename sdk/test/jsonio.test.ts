@@ -103,3 +103,20 @@ test("outflows JSON parses to Map<string, bigint>", () => {
   assert.equal(m.get("."), 1000n);
   assert.equal(m.get("0a11c3.0bee"), 5n);
 });
+
+test("outflows keys normalize to canonical lowercase (cap-match parity with the chain)", () => {
+  // The on-chain rules compare asset bytes (case-free); the mirror keys caps
+  // by canonical assetKeyHex (lowercase). Uppercase input keys must normalize,
+  // not produce false CAP_MISSING rejections (verified divergence bug).
+  const m = outflowsFromJson({ ".": "1", "0A11C3.0BEE": "2", "DeAdBeEf.00": "3" });
+  assert.equal(m.get("."), 1n);
+  assert.equal(m.get("0a11c3.0bee"), 2n);
+  assert.equal(m.get("deadbeef.00"), 3n);
+  assert.equal(m.size, 3);
+});
+
+test("outflows case-variant collisions SUM (never silently drop a quantity)", () => {
+  const m = outflowsFromJson({ "0A11C3.0BEE": "100", "0a11c3.0bee": "50" });
+  assert.equal(m.size, 1);
+  assert.equal(m.get("0a11c3.0bee"), 150n);
+});
