@@ -188,8 +188,8 @@ program
   .requiredOption("--config <file>", "ConfigDatum JSON")
   .option("--outflows <file>", 'JSON map {"<policyHex>.<nameHex>": "<decimal>"} — ADA key is "."')
   .option("--fee <lovelace>", "tx fee", "0")
-  .option("--validity-start <n>", "tx validity lower bound (same unit as window)")
-  .option("--validity-end <n>", "tx validity upper bound")
+  .option("--validity-start <n>", "tx validity lower bound (POSIX ms — same unit as the window)")
+  .option("--validity-end <n>", "tx validity upper bound (POSIX ms)")
   .option("--json", "machine-readable output")
   .action((opts) => {
     try {
@@ -240,7 +240,7 @@ program
   .requiredOption("--canceller <hex>", "adapter script hash (order canceller = OAMWithdrawScript)")
   .requiredOption("--vault-script <hex>", "vault script hash (success+refund receiver)")
   .requiredOption("--max-batcher-fee <n>", "max batcher fee (lovelace)")
-  .requiredOption("--expiry <n>", "order expiry bound (same unit as validity)")
+  .requiredOption("--expiry <n>", "order expiry bound (POSIX ms — same unit as validity)")
   .requiredOption("--max-tip <n>", "max expired-cancel tip")
   .option("--json", "machine-readable output")
   .action((opts) => {

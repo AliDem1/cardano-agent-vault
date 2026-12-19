@@ -2,6 +2,31 @@
 
 All notable changes to this project. Format follows Keep-a-Changelog; the repo history is part of the audit trail.
 
+## [0.3.4] — 2026-12-19 (OQ-3 RESOLVED — validity-range units pinned)
+
+- **OQ-3 resolved from authoritative sources** (no probe needed for the unit
+  itself): Plutus V3 scripts see `tx.validity_range` in **POSIX milliseconds** —
+  the tx body carries slots (TTL/validity-start, phase-1/consensus) and the ledger
+  converts each finite bound to the POSIX time its slot starts at. Sources:
+  official developer portal "Validity range normalization" (links cardano-ledger
+  Conway `TxInfo.hs` L799–811), portal "Debugging CBOR", IOG "Time handling on
+  Cardano part 2". Conway/V3 produces exactly 4 bound shapes; lower inclusive,
+  upper exclusive.
+- **No logic change needed** — every vault/adapter time comparison is
+  unit-agnostic; the subset check and expiry check are correct in ms with the
+  ledger's inclusivity semantics. What changed: all parameter docs now state
+  POSIX ms explicitly (SDK `expiry`/validity comments, `types.ak` window
+  comments, CLI `--expiry`/`--validity-*` descriptions, MCP tool schemas,
+  dca-bot fixture).
+- **Devnet items downgraded from blocker to confirmation**: empirical ms-conversion
+  check (E2E) + Minswap batcher expiry clock (undocumented in the frozen types —
+  preprod confirmation; affects cancel-scheduling liveness (E18) only).
+- Freshness re-checked this pass: aiken 1.1.24 (= npm = GitHub latest), TS 7.1.2,
+  MCP SDK 1.32.3, commander 15.1.0, tsx 4.23.16, blakejs 1.2.1, zod 4.6.7,
+  @types/node 22.20.8 (latest 22.x, matches runtime).
+- Contract edits are comment-only — script hashes verified unchanged.
+- Version 0.3.3 → 0.3.4.
+
 ## [0.3.3] — 2026-12-19 (OQ-2 RESOLVED — real-chain datum verification)
 
 The project's mandatory pre-preprod gate — decode REAL Minswap order datums with

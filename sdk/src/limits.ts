@@ -25,7 +25,9 @@ export interface SpendProposal {
   outflows: ReadonlyMap<string, bigint>;
   /** Tx fee in lovelace. */
   fee: bigint;
-  /** Tx validity bounds — SAME unit as the allowance window (OQ-3 pins it). */
+  /** Tx validity bounds — **POSIX milliseconds**, the same unit as the
+   *  allowance window (OQ-3 resolved: Plutus V3 scripts see tx.validity_range
+   *  in POSIX ms; the tx body's slot bounds are converted by the ledger). */
   validityStart: bigint;
   validityEnd: bigint;
 }

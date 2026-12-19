@@ -34,8 +34,8 @@ const allowance = {
   vaultScript: VAULT_SCRIPT,
   txCaps: [{ key: { policyId: new Uint8Array(0), assetName: new Uint8Array(0) }, cap: 20_000_000n }], // 20 ADA/tx
   windowCap: [{ key: { policyId: new Uint8Array(0), assetName: new Uint8Array(0) }, cap: 60_000_000n }], // 60 ADA/window
-  windowStart: 1_000n,
-  windowEnd: 2_000n,
+  windowStart: 1_000n, // POSIX ms (OQ-3: Plutus V3 validity_range units) —
+  windowEnd: 2_000n, //   tiny fixture values; real windows are epoch-ms
   windowSpent: [],
   maxFee: 200_000n,
   grants: [

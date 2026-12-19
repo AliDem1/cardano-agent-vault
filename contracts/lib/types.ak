@@ -50,8 +50,10 @@ pub type AllowanceDatum {
   vault_script: ByteArray,   // vault validator script hash (CLI fills from blueprint)
   tx_caps: List<AssetCap>,   // per-tx per-asset caps (ADA entry required for ADA outflow)
   window_cap: List<AssetCap>,// per-window per-asset caps; invariant tx_cap <= window_cap
-  window_start: Int,         // unit matches tx validity_range (Aiken stdlib: POSIX ms)
-  window_end: Int,           // exclusive upper bound
+  window_start: Int,         // POSIX ms — OQ-3 resolved: Plutus V3 scripts see
+                             //   tx.validity_range in POSIX ms (ledger converts the
+                             //   tx body's slot bounds); write windows in ms
+  window_end: Int,           // exclusive upper bound (POSIX ms)
   window_spent: List<AssetCap>, // accounting; monotonically increasing; updated on continuation
   max_fee: Int,              // lovelace cap on the tx fee
   grants: List<AdapterGrant>,

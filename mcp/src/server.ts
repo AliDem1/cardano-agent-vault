@@ -135,8 +135,8 @@ export function createServer(): McpServer {
           .optional()
           .describe('Map {"<policyHex>.<nameHex>": "<decimal>"} — ADA key is "."'),
         fee: z.string().optional().describe("Tx fee (lovelace, decimal string)"),
-        validityStart: z.string().optional(),
-        validityEnd: z.string().optional(),
+        validityStart: z.string().optional().describe("Tx validity lower bound (POSIX ms)"),
+        validityEnd: z.string().optional().describe("Tx validity upper bound (POSIX ms)"),
       },
     },
     async (args) => {
@@ -179,7 +179,7 @@ export function createServer(): McpServer {
         canceller: z.string().describe("Adapter script hash (hex)"),
         vaultScript: z.string().describe("Vault script hash (hex)"),
         maxBatcherFee: z.string(),
-        expiry: z.string(),
+        expiry: z.string().describe("Order expiry bound (POSIX ms)"),
         maxTip: z.string(),
       },
     },

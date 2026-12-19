@@ -395,7 +395,9 @@ export interface BuildSwapExactInParams {
   /** Vault canonical address — success AND refund receiver. */
   vaultAddress: MAddress;
   maxBatcherFee: bigint;
-  /** Absolute expiry upper bound (same unit as tx validity). */
+  /** Absolute expiry upper bound — **POSIX milliseconds** (OQ-3 resolved:
+   *  Plutus V3 scripts see tx.validity_range in POSIX ms; the adapter compares
+   *  this against the tx upper bound + slack, so both sides are ms). */
   expiry: bigint;
   maxCancelTip: bigint;
 }
