@@ -20,7 +20,7 @@ AI agents can already *pay* for things on Cardano (x402, Masumi) — nobody has 
 | Contracts (Aiken 1.1.24 / Plutus V3 / Conway) | **83/83 tests** — 43 vault rule-matrix (incl. E30 config-authenticity attack regressions), 29 adapter placement rules, 7 encoding-convention, **4 TS↔Aiken wire vectors** |
 | Wire compatibility | TS-encoded datums decode through Aiken's **generated on-chain deserializer** to field-identical values (allowance, config, full Minswap order datum, redeemer) |
 | SDK (TS) | **50/50 tests** — hand-rolled Plutus-Data CBOR codec pinned against Aiken golden vectors + CSL cross-checks; datum codec, limit mirror, Minswap builder + AMM formula |
-| CLI (`cav`) | **14/14 tests** — offline-first, `--json`, exit codes 0/1/2 (sibling convention) |
+| CLI (`cav`) | **15/15 tests** — offline-first, `--json`, exit codes 0/1/2 (sibling convention) |
 | MCP server | **8/8 tests** — real-client handshake (InMemoryTransport), 4 tools |
 | Signer | **5/5 tests** — ed25519 primitives, 0600 storage, integrity checks |
 | Encoding ground truth | **Bool = Constr(1/0,[]) — NOT f4/f5**; Aiken Option inverted (Some=Constr 0); compact constr tags (alt<7 → 121+alt; else 1280+alt−7) — all verified against CSL + Aiken, documented in [docs/VERIFIED_API_FACTS.md](docs/VERIFIED_API_FACTS.md) |

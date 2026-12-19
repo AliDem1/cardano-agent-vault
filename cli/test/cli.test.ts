@@ -139,6 +139,23 @@ test("build-order: formula-computed minimum_receive (181 for the documented exam
   assert.equal(out.datumHex.startsWith("d879"), true, "OrderDatum = Constr(0)");
 });
 
+test("build-order: formula without explicit fee params uses documented defaults (regression)", () => {
+  // Regression: --fee-num/--fee-den descriptions promise defaults 30/10000;
+  // without real commander defaults this crashed with BigInt(undefined).
+  const r = run(
+    [
+      "build-order", "--pool-policy", "0a11c3", "--pool-name", "0bee", "--amount", "100",
+      "--reserves-in", "1000", "--reserves-out", "2000",
+      "--canceller", "dd", "--vault-script", "11", "--max-batcher-fee", "2000000",
+      "--expiry", "1500", "--max-tip", "500000", "--json",
+    ],
+  );
+  assert.equal(r.status, 0, r.stderr);
+  const out = JSON.parse(r.stdout);
+  assert.equal(out.minimumReceive, "181");
+  assert.equal(out.minimumReceiveFromFormula, true);
+});
+
 test("build-order: --all produces SAOAll + explicit min-receive", () => {
   const r = run(
     [

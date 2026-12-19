@@ -27,7 +27,7 @@ npm install
 npm run contracts:check        # aiken check (83 tests) — fast, offline
 npm run contracts:build        # plutus.json blueprint
 npm run typecheck --workspaces --if-present
-npm test --workspaces --if-present   # sdk 50 · cli 14 · mcp 8 · signer 5
+npm test --workspaces --if-present   # sdk 50 · cli 15 · mcp 8 · signer 5
 node --import tsx examples/dca-bot/plan-bot.mjs --ticks 3   # example smoke
 ```
 

@@ -33,7 +33,7 @@ Read [AGENTS.md](AGENTS.md) first — it holds the encoding invariants that are 
 
 ## Pre-PR checklist
 
-- [ ] `npm run verify` green (contracts 83 · sdk 50 · cli 14 · mcp 8 · signer 5 — or more)
+- [ ] `npm run verify` green (contracts 83 · sdk 50 · cli 15 · mcp 8 · signer 5 — or more)
 - [ ] Wire vectors regenerated + no diff (or intentional diff documented)
 - [ ] New threat edges recorded in `docs/THREAT_MODEL.md` with a test-or-reason disposition
 - [ ] Docs updated (SPEC/AGENTS/README as relevant)

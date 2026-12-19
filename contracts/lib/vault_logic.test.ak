@@ -625,15 +625,21 @@ test agent_path_ignores_extra_owner_sigs() {
 // config authenticates the reference against that pin.
 
 /// E30-a: planted config grants owner authority → theft. The attacker plants
-/// a Config UTxO with their own key as owner, references IT (identity 9,
-/// not the pinned 1), and sweeps the victim's allowance input with
-/// OwnerManage{Sweep}. Owner authority must come from the PINNED config.
+/// a Config UTxO with their OWN key as owner, references IT (identity 9,
+/// not the pinned 1), SIGNS WITH THEIR OWN KEY (the evil config's owner —
+/// exactly what a real attacker does), and sweeps the victim's allowance
+/// input with OwnerManage{Sweep}. Owner authority must come from the PINNED
+/// config, so the pin — not the signature check — must reject this.
+/// (Mutation-proven: disabling the pin or restoring the pre-fix owner_path
+/// both turn this test RED — it fails for no other reason.)
 test attack_planted_config_owner_sweep() {
-  let evil = ConfigDatum { owners: [#"ee"], threshold: 1, adapters: [], paused: False }
+  let evil_owner = #"ee"
+  let evil = ConfigDatum { owners: [evil_owner], threshold: 1, adapters: [], paused: False }
   let tx = Transaction {
     ..simple_tx(),
     reference_inputs: [mk_input(vault_address(), from_lovelace(cfg_ada), Some(VaultDatum.Config(evil)), 9)],
-    outputs: [mk_output(from_verification_key(#"ee"), from_lovelace(in_ada), None)],
+    outputs: [mk_output(from_verification_key(evil_owner), from_lovelace(in_ada), None)],
+    extra_signatories: [evil_owner],
   }
   vault_spend(simple_datum(), OwnerManage { action: Sweep }, tx) == False
 }

@@ -14,7 +14,7 @@ On-chain bounded-permission vaults: owners grant agents scoped allowances (per-t
 ## What's already built (de-risking evidence for reviewers)
 
 - Contracts: 83/83 tests (rule matrix, placement rules, encoding conventions, E30 attack regressions, **TS↔Aiken wire vectors** proving the off-chain encoder feeds the on-chain deserializer field-identical values).
-- SDK/CLI/MCP/signer: 77/77 tests; encoding ground truth CSL-cross-verified (Bool-as-Constr, Option inversion, compact constr tags — documented in repo).
+- SDK/CLI/MCP/signer: 78/78 tests; encoding ground truth CSL-cross-verified (Bool-as-Constr, Option inversion, compact constr tags — documented in repo).
 - Threat register E1–E30 with per-edge test-or-reason dispositions; audit scope defined.
 
 ## Milestones (proposal skeleton)
