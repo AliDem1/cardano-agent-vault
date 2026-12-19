@@ -10,7 +10,7 @@ contracts/                 Aiken project (compiler v1.1.24, stdlib v4.0.0, Plutu
   lib/vault_logic.ak       pure rule functions (validator is a thin shell)
   lib/minswap_types.ak     Minswap V2 mirror types (source: minswap-dex-v2@c3293ad types.ak)
   lib/minswap_rules.ak     adapter rules (pure) — validators/minswap_adapter.ak is the shell
-  lib/*.test.ak            88 tests incl. encoding conventions + wire vectors + E30 attack regressions
+  lib/*.test.ak            91 tests incl. encoding conventions + wire vectors + E30 attack regressions
   lib/wire_vectors.test.ak GENERATED — regenerate, never hand-edit (see below)
 sdk/src/                   cbor.ts (codec) · constr.ts (internal wire primitives) · types.ts · minswap.ts · limits.ts · jsonio.ts · providers/koios.ts
 sdk/scripts/gen-vectors.mts  regenerates contracts/lib/wire_vectors.test.ak from SDK fixtures
@@ -25,11 +25,11 @@ scripts/                   verify-minswap-real-datums.mjs — OQ-2 real-datum au
 
 ```bash
 npm install
-npm run contracts:check        # aiken check (88 tests) — fast, offline
+npm run contracts:check        # aiken check (91 tests) — fast, offline
 npm run contracts:build        # plutus.json blueprint
 npm run build --workspaces --if-present    # BEFORE typecheck: cli/mcp type resolution
 npm run typecheck --workspaces --if-present   # needs sdk/dist types (root build is topological)
-npm test --workspaces --if-present   # sdk 73 · cli 17 · mcp 8 · signer 6
+npm test --workspaces --if-present   # sdk 73 · cli 22 · mcp 8 · signer 6
 node --import tsx examples/dca-bot/plan-bot.mjs --ticks 3   # example smoke
 ```
 
@@ -41,7 +41,7 @@ After ANY change to sdk datum encoders or contracts/lib/types.ak or minswap_type
 
 ```bash
 cd sdk && node --import tsx scripts/gen-vectors.mts
-cd ../contracts && aiken check     # must stay 88/88 — green == TS bytes decode on-chain
+cd ../contracts && aiken check     # must stay 91/91 — green == TS bytes decode on-chain
 ```
 
 The generated file asserts TS-encoded fixtures decode through Aiken's **generated typed deserializer** (the on-chain path) to field-identical values. CI re-runs the generator and fails on diff (drift guard).

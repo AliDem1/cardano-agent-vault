@@ -17,7 +17,7 @@ AI agents can already *pay* for things on Cardano (x402, Masumi) — nobody has 
 
 | Layer | Evidence |
 |---|---|
-| Contracts (Aiken 1.1.24 / Plutus V3 / Conway) | **88/88 tests** — 45 vault rule-matrix (incl. E30 config-authenticity attack regressions), 32 adapter placement rules (incl. all-11-variant mirror round-trip), 7 encoding-convention, **4 TS↔Aiken wire vectors** |
+| Contracts (Aiken 1.1.24 / Plutus V3 / Conway) | **91/91 tests** — 47 vault rule-matrix (incl. E30 config-authenticity attack regressions), 33 adapter placement rules (incl. all-11-variant mirror round-trip), 7 encoding-convention, **4 TS↔Aiken wire vectors** |
 | Wire compatibility | TS-encoded datums decode through Aiken's **generated on-chain deserializer** to field-identical values (allowance, config, full Minswap order datum, redeemer) |
 | **Real-chain verification (OQ-2)** | **451/486 real mainnet Minswap V2 order datums decode field-identically + re-encode byte-identically** (5 step variants, 2 canceller types, expiry Some/None); 35 structurally foreign datums **fail closed**. Re-run: `scripts/verify-minswap-real-datums.mjs` |
 | SDK (TS) | **73/73 tests** — hand-rolled Plutus-Data CBOR codec pinned against Aiken golden vectors + CSL cross-checks + fuzz/boundary tests; datum codec, limit mirror, Minswap builder + AMM formula, jsonio round-trips, mocked-Koios provider tests, **domain fuzz (garbage/flip/truncation → clean-reject-or-stable)** |
@@ -71,7 +71,7 @@ Safety invariants (full list: SPEC §5): the vault owns every position the agent
 ## Repository map
 
 ```
-contracts/          Aiken: vault core, Minswap adapter, 88 tests, wire vectors
+contracts/          Aiken: vault core, Minswap adapter, 91 tests, wire vectors
 sdk/                TypeScript SDK (codec, types, limits, builder, provider)
 cli/                `cav` — offline-first owner/agent CLI
 mcp/                MCP server (4 tools, stdio)

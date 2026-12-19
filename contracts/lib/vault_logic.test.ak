@@ -337,6 +337,12 @@ test agent_spend_with_withdrawal() {
   vault_spend(simple_datum(), AgentSpend, tx) == False
 }
 
+test agent_spend_with_treasury_donation() {
+  // no_forbidden_actions covers treasury_donation too (Conway field)
+  let tx = Transaction { ..simple_tx(), treasury_donation: Some(1_000) }
+  vault_spend(simple_datum(), AgentSpend, tx) == False
+}
+
 test agent_spend_wrong_datum_variant() {
   // AgentSpend redeemer with a Config datum → deny
   vault_spend(Some(VaultDatum.Config(base_config())), AgentSpend, simple_tx()) == False
@@ -513,6 +519,18 @@ test owner_threshold_two_of_two() {
   let cfg = ConfigDatum { ..base_config(), owners: [owner1, owner2], threshold: 2 }
   let tx = Transaction { ..owner_sweep_tx(), reference_inputs: [config_ref(cfg)], extra_signatories: [owner1] }
   vault_spend(None, OwnerManage { action: Sweep }, tx) == False
+}
+
+test owner_threshold_two_of_two_both_sign_accepted() {
+  // Positive control for the threshold count: 2-of-2 with BOTH owners
+  // signing must PASS (the negative test alone would hide an always-zero count).
+  let cfg = ConfigDatum { ..base_config(), owners: [owner1, owner2], threshold: 2 }
+  let tx = Transaction {
+    ..owner_sweep_tx(),
+    reference_inputs: [config_ref(cfg)],
+    extra_signatories: [owner1, owner2],
+  }
+  vault_spend(None, OwnerManage { action: Sweep }, tx)
 }
 
 test owner_sweep_treasury_only_denied() {

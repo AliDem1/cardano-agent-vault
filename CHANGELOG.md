@@ -2,6 +2,33 @@
 
 All notable changes to this project. Format follows Keep-a-Changelog; the repo history is part of the audit trail.
 
+## [0.3.8] — 2026-12-19 (full-file + full-feature sweep: every file read, every feature exercised)
+
+Exhaustive pass: all 68 tracked files read/reviewed, and a one-shot feature
+matrix exercised every user-facing surface end-to-end (**48/48 PASS** — 25 CLI
+command/flag/exit-code checks, 9 MCP stdio checks against the built server,
+10 SDK export-group checks, script PASS+FAIL paths, dca-bot example).
+
+- **Test-harness bug found & fixed**: the CLI test `run()` helper used
+  `execFileSync` + try/catch, which returned `stderr: ""` for SUCCESSFUL runs —
+  success-path stderr assertions were vacuous. Switched to `spawnSync` (captures
+  both streams on every exit path). Found by the new E4-warning test.
+- **New permanent tests** (suites: contracts 88→**91**, CLI 17→**22**, TS total
+  104→**109**, grand total **200**):
+  - CLI: `--version` matches package.json (pins the single-source fix),
+    `--help` lists commands, check-limits validity-window flag wiring,
+    encode-datum unknown-type → exit 2, build-order zero-min-receive E4 warning.
+  - Aiken: positive 2-of-2 owner-threshold test (the negative-only test could
+    hide an always-zero signature count), treasury-donation denial
+    (no_forbidden_actions Conway field), grant empty-steps refusal.
+- **Stale facts fixed**: encoding.test.ak header said "stdlib v3.0.0" (now
+  v4.0.0, conventions re-verified byte-identical); signer/src/index.ts missing
+  trailing newline.
+- Verified-already-covered (hypotheses checked, not assumed): two-config-refs
+  rejection, validity exactly at window bounds (happy path uses
+  `[window_start, window_end]`), reference-input cases.
+- Version 0.3.7 → 0.3.8.
+
 ## [0.3.7] — 2026-12-19 (adversarial rule review: E31 trigger-token escape found & fixed)
 
 Deep adversarial review of the rule set (beyond re-running the suite) found and

@@ -601,6 +601,22 @@ test placement_no_allowance_refused() {
   placement_ok(None, PlaceOrder, trigger_ref(), scenario_tx(Some(valid_order(swap_qty)), value, replacement, cfg, allow, withdrawal, ref_script)) == False
 }
 
+test placement_grant_empty_steps_refused() {
+  // A grant with an EMPTY steps allowlist authorizes nothing: the SwapExactIn
+  // step rule requires list.has(grant.steps, 0) — empty → refuse.
+  let allow =
+    AllowanceDatum {
+      ..base_allowance(),
+      grants: [AdapterGrant { ..base_grant(), steps: [] }],
+    }
+  let value = None
+  let replacement = True
+  let cfg = Some(base_config())
+  let withdrawal = False
+  let ref_script = False
+  placement_ok(None, PlaceOrder, trigger_ref(), scenario_tx(Some(valid_order(swap_qty)), value, replacement, cfg, Some(allow), withdrawal, ref_script)) == False
+}
+
 test placement_grant_for_wrong_adapter_refused() {
   let allow =
     AllowanceDatum {

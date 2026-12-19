@@ -1,4 +1,6 @@
-/// Encoding-convention regression tests (Aiken 1.1.24 / stdlib v3.0.0).
+/// Encoding-convention regression tests (Aiken 1.1.24 / stdlib v4.0.0 —
+/// conventions re-verified byte-identical under the v3→v4 migration; see
+/// docs/VERIFIED_API_FACTS.md §stdlib v4 migration).
 ///
 /// Ground truth established 2026-12-19 by cross-checking Aiken's serializer
 /// against CSL (the ledger reference library, via @meshsdk/core-cst's

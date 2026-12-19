@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -46,16 +46,15 @@ function run(args: string[], files: Record<string, unknown> = {}): RunResult {
       paths[name] = p;
     }
     const resolved = args.map((a) => (paths[a] ? paths[a] : a));
-    try {
-      const stdout = execFileSync("node", ["--conditions=development", "--import", "tsx", CLI, ...resolved], {
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "pipe"],
-      });
-      return { status: 0, stdout, stderr: "" };
-    } catch (e) {
-      const err = e as { status?: number; stdout?: string; stderr?: string };
-      return { status: err.status ?? 2, stdout: err.stdout ?? "", stderr: err.stderr ?? "" };
-    }
+    // spawnSync (not execFileSync): captures stdout AND stderr on every exit
+    // path — the old execFileSync try/catch returned stderr: "" for successful
+    // runs, which made success-path stderr assertions vacuous (found by the
+    // E4-warning test).
+    const res = spawnSync("node", ["--conditions=development", "--import", "tsx", CLI, ...resolved], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    return { status: res.status ?? 2, stdout: res.stdout ?? "", stderr: res.stderr ?? "" };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -287,4 +286,60 @@ test("blueprint-info: lists both validator script hashes (skips if contracts not
   // 56 hex chars = 28 bytes: the tagged blake2b-224 script hash used in
   // addresses (blake2b-224(version_tag || compiledCode); see docs/VERIFIED_API_FACTS.md).
   for (const s of scripts) assert.match(s.hash, /^[0-9a-f]{56}$/, "script hash is 28-byte hex");
+});
+
+// ---------------------------------------------------------------- version / help
+
+test("--version matches cli/package.json (single-source, no drift)", () => {
+  const pkg = JSON.parse(readFileSync(resolve(HERE, "..", "package.json"), "utf8")) as { version: string };
+  const r = run(["--version"]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), pkg.version, `--version must equal package.json (${pkg.version})`);
+});
+
+test("--help exits 0 and lists the commands", () => {
+  const r = run(["--help"]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /check-limits/);
+  assert.match(r.stdout, /build-order/);
+  assert.match(r.stdout, /encode-datum/);
+  assert.match(r.stdout, /blueprint-info/);
+});
+
+// ---------------------------------------------------------------- check-limits validity wiring
+
+test("check-limits: validity outside the window → exit 1, WINDOW_VIOLATION (flag wiring)", () => {
+  const r = run(
+    [
+      "check-limits", "--allowance", "allowance", "--config", "config", "--outflows", "outflows",
+      "--validity-start", "5000", "--validity-end", "6000", "--json",
+    ],
+    { allowance: ALLOWANCE, config: CONFIG, outflows: { ".": "10000000" } },
+  );
+  assert.equal(r.status, 1);
+  const out = JSON.parse(r.stdout);
+  assert.equal(out.ok, false);
+  assert.ok(out.findings.some((f: { code: string }) => f.code === "WINDOW_VIOLATION"));
+});
+
+// ---------------------------------------------------------------- encode-datum type validation
+
+test("encode-datum: unknown --type → exit 2", () => {
+  const r = run(["encode-datum", "--type", "nonsense", "--file", "cfgFile", "--json"], { cfgFile: CONFIG });
+  assert.equal(r.status, 2);
+});
+
+// ---------------------------------------------------------------- build-order E4 warning
+
+test("build-order: zero minimum_receive prints the E4 slippage warning on stderr", () => {
+  const r = run(
+    [
+      "build-order", "--pool-policy", "0a11c3", "--pool-name", "0bee", "--amount", "100",
+      "--canceller", "dd", "--vault-script", "11", "--max-batcher-fee", "2000000",
+      "--expiry", "1500", "--max-tip", "500000", "--json",
+    ],
+  );
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stderr, /minimum_receive = 0/);
+  assert.match(r.stderr, /E4/);
 });
