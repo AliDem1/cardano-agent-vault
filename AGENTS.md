@@ -18,6 +18,7 @@ cli/src/index.ts           `cav` CLI (offline-first; exit 0 pass / 1 findings / 
 mcp/src/server.ts          MCP server (stdio; 4 tools)
 signer/src/keys.ts         ed25519 primitives (agent keys ONLY — owner keys never live here)
 examples/dca-bot/          offline planner + MCP wiring recipe
+scripts/                   verify-minswap-real-datums.mjs — OQ-2 real-datum audit evidence (live/offline)
 ```
 
 ## Local dev loop
@@ -58,6 +59,8 @@ The generated file asserts TS-encoded fixtures decode through Aiken's **generate
 10. **Recursion base cases**: `all_orders_valid` once rejected every happy path because `[] -> False` applied to the recursive tail too. The ≥1 requirement lives ONLY at the top level. Every recursion needs an explicit tail-accepts-empty check.
 11. **Config authenticity (E30)**: outputs at a script address are FREE to create — a look-alike `Config` datum can be planted and referenced by anyone. Every path that reads config authenticates the tx's single reference input against the spent allowance's `config_ref = (tx_id, output_index)` pin (`config_pinned_ok`); owner actions are anchored to exactly one allowance INPUT. Never add a config reader that skips the pin; never anchor owner authority on anything but the pinned config + signatures.
 12. **Blueprint `hash` is 28 bytes, not 32**: `blake2b-224(plutus_version_tag || compiledCode)` — the address credential itself (verified against pallas source; docs/VERIFIED_API_FACTS.md).
+13. **blakejs returns Uint8Array** — use the SDK `toHex()`, NEVER `.toString("hex")` (Uint8Array ignores the argument and prints comma-separated decimals — cost one false "hash mismatch" alarm).
+14. **Datum hash = blake2b-256(datum CBOR)** (32 bytes) — confirmed on real mainnet data, docs/VERIFIED_API_FACTS.md §OQ-2.
 
 ## Verification model
 

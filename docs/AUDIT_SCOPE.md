@@ -47,7 +47,7 @@
 
 ## Pending pre-audit measurements (blockers for mainnet, not for audit kickoff)
 
-1. **OQ-2**: golden vectors — decode real Minswap order datums (mainnet example tx `a0fc29c9…`, preprod equivalents) with mirror types.
+1. **OQ-2**: ✅ DONE 2026-12-19 — 451/486 real mainnet order datums decode field-identically + re-encode byte-identically (5 step variants, 2 canceller types, expiry Some/None, stake-credential receivers); 35 structurally foreign datums all fail closed. Re-run: `scripts/verify-minswap-real-datums.mjs`. Evidence: docs/VERIFIED_API_FACTS.md §OQ-2.
 2. **OQ-3**: pin validity-range units (slots vs POSIX ms) via devnet probe.
 3. **Budgets**: rule-function worst cases already measured offline (adapter 32.2% mem/15.9% cpu, vault 29.3% mem/14.5% cpu of the 16.5M/10B tx limits — inside the ≤60% target; docs/VERIFIED_API_FACTS.md §Execution budget). Still required on preprod: the FULL validator entry (deserialization + witness overhead) and exact placement-tx size (scripts alone are 69.4% of the 16,384 B limit; reference-input mitigation documented).
 4. **Attack replays** on preprod for E1–E19 + E30 where applicable.

@@ -2,6 +2,37 @@
 
 All notable changes to this project. Format follows Keep-a-Changelog; the repo history is part of the audit trail.
 
+## [0.3.3] — 2026-12-19 (OQ-2 RESOLVED — real-chain datum verification)
+
+The project's mandatory pre-preprod gate — decode REAL Minswap order datums with
+the mirror types — is **resolved with live mainnet evidence**:
+
+- **451/486 real mainnet order datums decode field-identically** through the
+  frozen-release (`minswap-dex-v2@c3293ad`) mirror, and **every decoded datum
+  re-encodes BYTE-IDENTICAL** (0 unstable) — the SDK encoder is canonical against
+  real-world bytes. Real-data variant coverage: SwapExactIn 443, SwapMultiRouting 5,
+  PartialSwap 1, ZapOut 1, Withdraw 1; cancellers OAMSignature 448 + OAMSpendScript 3;
+  expiry Some 2 / None 449; receiver stake credentials (key + script).
+- **35 structurally foreign datums** (older Minswap versions / non-order objects
+  sharing the order credential — proven structurally: field-count/type mismatches,
+  a factory-token object, Koios indefinite-wrapped records) **all fail closed**:
+  clean Error, never a silent mis-decode, never a TypeError/RangeError leak.
+  The deny-by-default posture (E19) now holds against real anomalous data.
+- **Ledger-vs-Aiken serialise question settled**: real Minswap datums use the same
+  Aiken compact-constr-tag encoding as the SDK (`d879…`), byte-exact.
+- **New facts confirmed on real chain data**: datum hash = blake2b-256(datum CBOR);
+  Koios 5120-byte body cap (live-confirmed, matches the provider's chunking);
+  `/credential_utxos` accepts hex credentials; `/datum_info` `bytes` = raw datum CBOR
+  (with an occasional indefinite-wrapping transport artifact — unwrap before decoding);
+  blakejs Uint8Array gotcha documented (AGENTS.md #13/#14).
+- **New re-runnable audit tool**: `scripts/verify-minswap-real-datums.mjs` — live
+  Koios fetch or `--datums` offline; pass criteria = canonical re-encode + fail-closed
+  rejections + ≥1 decode; exit codes 0/1/2. Verified live (PASS) and offline (PASS).
+- Docs: VERIFIED_API_FACTS §OQ-2 (full evidence + method), THREAT_MODEL OQ-2 →
+  RESOLVED, AUDIT_SCOPE item 1 → done, minswap_types.ak header updated, README
+  verified-status row added.
+- No contract logic changed (mirror-type comment only; script hashes unchanged).
+
 ## [0.3.2] — 2026-12-19 (latest stdlib + measured on-chain budgets + fuzz + packaging proof)
 
 - **Aiken stdlib v3.0.0 → v4.0.0** (latest; requires compiler v1.1.24 = our pin). Only relevant breaking change: multiasset type `Value` → `Assets` (mechanical rename, 4 files); the `script_purpose.compare` ordering fix is unused here. **Proof of wire-identity**: all 84 contract tests green unchanged and the TS↔Aiken wire vectors regenerate byte-identical. Vault script hash UNCHANGED (`0b42d370…`); adapter hash changed (`2b860b9e…` → `87a66b0c…`, stdlib function compilation). Minswap upstream re-verified still frozen at `c3293ad` (v2.0.0) — mirror current. Full facts: docs/VERIFIED_API_FACTS.md §stdlib v4 migration.

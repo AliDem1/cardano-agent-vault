@@ -148,6 +148,51 @@ modest). Two consequences, both tracked:
    Standard Plutus-V3 pattern; the on-chain milestone decides inline-vs-reference
    with measured numbers.
 
+## OQ-2 REAL-DATUM VERIFICATION (mainnet, 2026-12-19) — GATE RESOLVED
+
+Re-runnable evidence: `node --import tsx scripts/verify-minswap-real-datums.mjs`
+(live Koios fetch or `--datums <file>` offline; exit 0 = pass). Method: Koios
+`/credential_utxos` (payment credentials in hex — no bech32 needed) on the
+official Minswap V2 order-script hash → `/datum_info` `bytes` (raw CBOR) →
+decode with the frozen-release mirror → re-encode and compare.
+
+- **451 of 486 real mainnet order datums decode field-identically** through the
+  `minswap-dex-v2@c3293ad` mirror, and **every one re-encodes BYTE-IDENTICAL**
+  (0 unstable) — the SDK encoder is canonical against real-world bytes.
+- Real-data variant coverage: SwapExactIn 443, SwapMultiRouting 5, PartialSwap 1,
+  ZapOut 1, Withdraw 1 · cancellers OAMSignature 448 + OAMSpendScript 3 ·
+  expiry Some 2 / None 449 · receiver stake credentials (key + script) present.
+- **35 datums are structurally FOREIGN** (not the frozen V2 OrderDatum schema —
+  proven structurally: 6-field vs 9-field datums, 3-field vs 4-field SwapExactIn,
+  uint where policy bytes belong, 1-field addresses, a factory-token ("MSF")
+  object, Koios indefinite-wrapped records). They are older-version/non-order
+  artifacts sharing the order credential. **All 35 fail closed** — clean Error,
+  never a silent mis-decode, never a TypeError/RangeError leak. The deny-by-default
+  posture holds against real anomalous data (E19's promise, now empirically shown).
+- **Datum-hash formula confirmed on real chain data**: `datum_hash = blake2b-256(datum CBOR)`
+  (32 bytes; original on-chain bytes verified == Koios `bytes`, hash matches).
+- **Aiken Constr-tag conventions confirmed on real chain**: real Minswap datums
+  use the same compact-constr-tag encoding as our SDK (`d879…` Constr(0)), NOT
+  ledger-standard alternative-element encoding. The ledger-vs-Aiken serialise
+  question OQ-2 existed to settle: **settled — Aiken conventions, byte-exact**.
+- blakejs gotcha (cost one false alarm): `blake.blake2b(...)` returns a Uint8Array —
+  use the SDK `toHex()`, NEVER `.toString("hex")` (Uint8Array ignores the arg and
+  prints comma-separated decimals).
+- Koios operational facts (all exercised live): `/tx_cbor` (raw tx CBOR, keyless),
+  `/datum_info` (`bytes` = raw datum CBOR; may wrap SOME records in an
+  indefinite-length bytestring — a transport artifact, never valid Plutus Data —
+  unwrap before decoding), `/credential_utxos` (hex payment credentials),
+  **5120-byte request-body cap confirmed live** (datum_info needs ≤60 hashes/call;
+  matches the chunking in `sdk/src/providers/koios.ts`).
+- Observation (unresolved, no impact here): Koios `/tx_cbor` returned MAP-encoded
+  Conway bodies (`{0: inputs, 1: outputs, 2: fee, 3: ttl}`) for the sampled txs —
+  van-Rossem-era encoding or indexer normalization. Datum verification is
+  unaffected (datum bytes verified identical to originals via hash).
+- Optional audit-time step (marginal): compile `minswap-dex-v2@c3293ad` and diff
+  script hashes against the deployed order script — the 451/451 byte-canonical
+  match against LIVE orders already proves type compatibility with the deployed
+  batcher.
+
 ## stdlib v4.0.0 migration (verified 2026-12-19)
 
 - Migrated `contracts/aiken.toml` stdlib pin v3.0.0 → **v4.0.0** (latest; requires compiler v1.1.24 = our pin; v3.0.0 required only v1.1.19).

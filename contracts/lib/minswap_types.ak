@@ -5,9 +5,11 @@
 /// `lib/amm_dex_v2/types.ak`. Field order and constructor order MUST match
 /// the wire schema exactly (CBOR constr alternatives are positional).
 ///
-/// A mirror mismatch fails safe (decode crash = reject), but golden-vector
-/// tests against REAL order datums (from preprod/mainnet example txs) are a
-/// MANDATORY gate before preprod use — see docs/THREAT_MODEL.md E19/OQ-2.
+/// A mirror mismatch fails safe (decode crash = reject). The OQ-2 gate is
+/// RESOLVED (2026-12-19): 451/486 real mainnet order datums decode
+/// field-identically + re-encode byte-identically through this mirror; 35
+/// structurally foreign datums all fail closed. Re-run:
+/// scripts/verify-minswap-real-datums.mjs — docs/VERIFIED_API_FACTS.md §OQ-2.
 
 use cardano/address.{Address}
 use cardano/assets.{AssetName, PolicyId}

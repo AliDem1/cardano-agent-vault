@@ -45,7 +45,7 @@ Scope: vault core + Minswap V2 place-only adapter. Every edge maps to a test in 
 ## Open questions (gates)
 
 - **OQ-1** (Slice-2): does withdraw-zero from an unregistered script credential trigger the withdraw handler? Devnet probe; if registration is required → gated `publish` handler.
-- **OQ-2** (pre-gate): decode REAL Minswap order datums (README example txs, mainnet+preprod) with the mirror types; settle the ledger-vs-Aiken serialise byte question.
+- **OQ-2** (pre-gate): **RESOLVED 2026-12-19** — 451/486 real mainnet order datums decode field-identically + re-encode byte-identically through the frozen-release mirror; 35 structurally foreign datums (older versions / non-order objects sharing the credential) all fail closed. Ledger-vs-Aiken question settled: Aiken compact-constr-tag conventions, byte-exact. Evidence + re-runnable tool: docs/VERIFIED_API_FACTS.md §OQ-2 + scripts/verify-minswap-real-datums.mjs.
 - **OQ-3** (pre-gate): pin `validity_range` units (slots vs POSIX ms) via devnet probe; SDK matches.
 
 ## Safety invariants (recap — SPEC §5)

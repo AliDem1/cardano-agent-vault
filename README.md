@@ -19,6 +19,7 @@ AI agents can already *pay* for things on Cardano (x402, Masumi) — nobody has 
 |---|---|
 | Contracts (Aiken 1.1.24 / Plutus V3 / Conway) | **84/84 tests** — 43 vault rule-matrix (incl. E30 config-authenticity attack regressions), 30 adapter placement rules (incl. all-11-variant mirror round-trip), 7 encoding-convention, **4 TS↔Aiken wire vectors** |
 | Wire compatibility | TS-encoded datums decode through Aiken's **generated on-chain deserializer** to field-identical values (allowance, config, full Minswap order datum, redeemer) |
+| **Real-chain verification (OQ-2)** | **451/486 real mainnet Minswap V2 order datums decode field-identically + re-encode byte-identically** (5 step variants, 2 canceller types, expiry Some/None); 35 structurally foreign datums **fail closed**. Re-run: `scripts/verify-minswap-real-datums.mjs` |
 | SDK (TS) | **71/71 tests** — hand-rolled Plutus-Data CBOR codec pinned against Aiken golden vectors + CSL cross-checks + fuzz/boundary tests; datum codec, limit mirror, Minswap builder + AMM formula, jsonio round-trips, mocked-Koios provider tests, **domain fuzz (garbage/flip/truncation → clean-reject-or-stable)** |
 | CLI (`cav`) | **17/17 tests** — offline-first, `--json`, exit codes 0/1/2 (sibling convention) |
 | MCP server | **8/8 tests** — real-client handshake (InMemoryTransport), 4 tools, current `McpServer` API |
@@ -76,6 +77,7 @@ cli/                `cav` — offline-first owner/agent CLI
 mcp/                MCP server (4 tools, stdio)
 signer/             agent-key primitives (ed25519, 0600 storage)
 examples/dca-bot/   offline strategy planner + MCP wiring recipe
+scripts/            verify-minswap-real-datums.mjs — OQ-2 real-datum audit evidence
 docs/               VERIFIED_API_FACTS · THREAT_MODEL · AUDIT_SCOPE
 SPEC.md             what we build & why (source of truth)
 RESEARCH.md         competitive/ecosystem evidence (sourced + dated)
