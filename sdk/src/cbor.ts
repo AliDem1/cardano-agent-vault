@@ -49,8 +49,13 @@ export function toHex(b: Uint8Array): string {
   return s;
 }
 
+const HEX_PAIRS_RE = /^(?:[0-9a-fA-F]{2})*$/;
+
+/** Strict: rejects odd length AND invalid characters (silent zero-filling
+ *  of malformed hex at an input boundary would corrupt keys/hashes). */
 export function fromHex(h: string): Uint8Array {
   if (h.length % 2 !== 0) throw new Error("hex string must have even length");
+  if (!HEX_PAIRS_RE.test(h)) throw new Error("hex string contains invalid characters");
   const out = new Uint8Array(h.length / 2);
   for (let i = 0; i < out.length; i++) {
     out[i] = parseInt(h.slice(i * 2, i * 2 + 2), 16);

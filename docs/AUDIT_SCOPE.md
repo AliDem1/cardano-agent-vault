@@ -5,7 +5,7 @@
 ## In scope
 
 ### Contracts (`contracts/`, Aiken 1.1.24, Plutus V3, Conway)
-1. **`lib/types.ak`** — datum/redeemer schema: `AssetKey`, `AssetCap`, `AdapterRef`, `AdapterGrant`, `ConfigDatum`, `AllowanceDatum`, `VaultDatum` (Config=0, Allowance=1), `OwnerAction`, `VaultRedeemer` (AgentSpend=0, CoSignedSpend=1, OwnerManage=2). CBOR encoding contract: SPEC.md §18.1/§18.3.
+1. **`lib/types.ak`** — datum/redeemer schema: `AssetKey`, `AssetCap`, `AdapterRef`, `AdapterGrant`, `ConfigDatum`, `AllowanceDatum` (incl. **`config_ref: (ByteArray, Int)` — the E30 config-authenticity pin**, added in 0.2.0), `VaultDatum` (Config=0, Allowance=1), `OwnerAction`, `VaultRedeemer` (AgentSpend=0, CoSignedSpend=1, OwnerManage=2). CBOR encoding contract: SPEC.md §18.1/§18.3.
 2. **`lib/vault_logic.ak` + `validators/vault.ak`** — the vault core:
    - Path matrix (SPEC §18.2): AgentSpend / CoSignedSpend / OwnerManage{Sweep, UpdateConfig, SetPaused, Revoke}.
    - Deny-by-default datum guards (constr index + field count) before typed decode.
@@ -13,11 +13,12 @@
    - Window enforcement via tx validity subset (finite bounds required).
    - Accounting: spent = allowance input − continuation; per-asset tx caps (ADA entry REQUIRED for ADA outflow), window caps + monotonic `window_spent`, `max_fee`, continuation datum must equal the computed expected state exactly.
    - Shape rules: single allowance input; other inputs only at pinned adapter addresses (triggers); no mint/withdrawals/certs/votes/proposals/donations on agent paths; order outputs ⟺ trigger spent; grants required per adapter; co-signed path refuses order destinations (Slice-1).
+   - **E30 config authentication**: `config_pinned_ok` verifies the tx's single reference config input IS the UTxO pinned in the spent allowance (`config_ref`); agent/co-signed paths check it before any rule reads config; owner actions are anchored to exactly one allowance INPUT (treasury-only owner txs fail closed until the Slice-3 beacon/token design). Attack regressions: `attack_planted_config_owner_sweep`, `attack_planted_config_pause_bypass`.
 3. **`lib/minswap_types.ak`** — mirror of Minswap V2 wire schema (`minswap-dex-v2@c3293ad`, v2.0.0 official release; repo verified frozen). All 11 OrderStep variants mirrored for decode fidelity.
 4. **`lib/minswap_rules.ak` + `validators/minswap_adapter.ak`** — place-only adapter:
    - Trigger design: spending a UTxO at the adapter address; own hash extracted from the trigger input's address credential; replacement trigger required (≥ lovelace).
    - Order rules R1–R8 (SPEC §6.3): exact-schema decode (crash = reject), canceller = `OAMWithdrawScript(our_hash)`, receivers = vault address, step ∈ grant ∩ {SwapExactIn, killable}, pool allowlist, fee bounds, expiry bounds + tip cap, no reference script, single non-ADA asset with amount match, ≥1 order, ADA ≥ batcher fee.
-   - Config/allowance/grant discovery with the same guards as the vault.
+   - Config/allowance/grant discovery with the same guards as the vault, including the E30 `config_pinned_ok` check (`placement_pinned_config_required`).
 
 ### Off-chain (when wired — see ROADMAP in SPEC §14)
 - SDK: datum types + CBOR encoder (standard Plutus Data; OQ-2 gate), offline limit validation, Minswap order builder + formula, provider layer (Koios-keyless/Demeter/Yaci).
@@ -36,12 +37,12 @@
 
 ## Evidence bundled with the code
 
-- **Contracts: 78/78 green** (`aiken check`): 39 vault (rule matrix incl. every deny path), 28 adapter (placement matrix incl. crash-on-malformed via `fail` test), 7 encoding-convention pins, **4 TS↔Aiken wire vectors** (generated; drift-guarded in CI).
-- **TypeScript: 73/73 green** — sdk 50 (codec goldens vs Aiken vectors + CSL cross-checks, datum round-trips, limit matrix, builder/formula), cli 12 (exit codes + JSON contracts), mcp 6 (real-client handshake), signer 5 (key integrity).
+- **Contracts: 83/83 green** (`aiken check`): 43 vault (rule matrix incl. every deny path + E30 attack regressions), 29 adapter (placement matrix incl. crash-on-malformed via `fail` test + config pin), 7 encoding-convention pins, **4 TS↔Aiken wire vectors** (generated; drift-guarded in CI).
+- **TypeScript: 77/77 green** — sdk 50 (codec goldens vs Aiken vectors + CSL cross-checks, datum round-trips, limit matrix, builder/formula), cli 14 (exit codes + JSON contracts + input-validation regressions), mcp 8 (real-client handshake + validation regressions), signer 5 (key integrity).
 - Gate tests: `datum_constr_indices` (constr-index assumptions), `order_datum_roundtrip` (mirror encode/decode), wire vectors (TS bytes decode through the generated on-chain deserializer to field-identical values — allowance, config, full order datum, redeemer).
 - **Encoding ground truth** (docs/VERIFIED_API_FACTS.md): compact constr tags; Aiken Option inversion; **Bool = Constr(1/0,[]) — f4/f5 are never Plutus Data**; tuples-as-lists — all CSL-cross-verified.
 - Blueprint: `plutus.json` (gitignored; `aiken build` reproduces; hashes recorded in VERIFIED_API_FACTS.md).
-- Threat register with per-edge dispositions: `docs/THREAT_MODEL.md` (E1–E29 + OQ-1/2/3 gates).
+- Threat register with per-edge dispositions: `docs/THREAT_MODEL.md` (E1–E30 + OQ-1/2/3 gates).
 - Example: `examples/dca-bot/plan-bot.mjs` runs the offline pipeline end-to-end (limits → formula → 100-byte order datum).
 
 ## Pending pre-audit measurements (blockers for mainnet, not for audit kickoff)
@@ -49,7 +50,7 @@
 1. **OQ-2**: golden vectors — decode real Minswap order datums (mainnet example tx `a0fc29c9…`, preprod equivalents) with mirror types.
 2. **OQ-3**: pin validity-range units (slots vs POSIX ms) via devnet probe.
 3. **Budgets**: measure core + adapter worst-case execution units on preprod (target ≤60% of tx limits; Gendo reference points: core 35% mem/20% cpu, adapter place ~1–2M mem/order).
-4. **Attack replays** on preprod for E1–E19 where applicable.
+4. **Attack replays** on preprod for E1–E19 + E30 where applicable.
 5. Devnet E2E (Yaci): vault lifecycle without Minswap (grant → spend → cap-deny → pause → revoke → sweep).
 
 ## Auditor entry points

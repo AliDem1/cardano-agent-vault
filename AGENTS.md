@@ -10,9 +10,9 @@ contracts/                 Aiken project (compiler v1.1.24, stdlib v3.0.0, Plutu
   lib/vault_logic.ak       pure rule functions (validator is a thin shell)
   lib/minswap_types.ak     Minswap V2 mirror types (source: minswap-dex-v2@c3293ad types.ak)
   lib/minswap_rules.ak     adapter rules (pure) — validators/minswap_adapter.ak is the shell
-  lib/*.test.ak            78 tests incl. encoding conventions + wire vectors
+  lib/*.test.ak            83 tests incl. encoding conventions + wire vectors + E30 attack regressions
   lib/wire_vectors.test.ak GENERATED — regenerate, never hand-edit (see below)
-sdk/src/                   cbor.ts (codec) · types.ts · minswap.ts · limits.ts · jsonio.ts · providers/koios.ts
+sdk/src/                   cbor.ts (codec) · constr.ts (internal wire primitives) · types.ts · minswap.ts · limits.ts · jsonio.ts · providers/koios.ts
 sdk/scripts/gen-vectors.mts  regenerates contracts/lib/wire_vectors.test.ak from SDK fixtures
 cli/src/index.ts           `cav` CLI (offline-first; exit 0 pass / 1 findings / 2 error)
 mcp/src/server.ts          MCP server (stdio; 4 tools)
@@ -24,10 +24,10 @@ examples/dca-bot/          offline planner + MCP wiring recipe
 
 ```bash
 npm install
-npm run contracts:check        # aiken check (78 tests) — fast, offline
+npm run contracts:check        # aiken check (83 tests) — fast, offline
 npm run contracts:build        # plutus.json blueprint
 npm run typecheck --workspaces --if-present
-npm test --workspaces --if-present   # sdk 50 · cli 12 · mcp 6 · signer 5
+npm test --workspaces --if-present   # sdk 50 · cli 14 · mcp 8 · signer 5
 node --import tsx examples/dca-bot/plan-bot.mjs --ticks 3   # example smoke
 ```
 
@@ -39,7 +39,7 @@ After ANY change to sdk datum encoders or contracts/lib/types.ak or minswap_type
 
 ```bash
 cd sdk && node --import tsx scripts/gen-vectors.mts
-cd ../contracts && aiken check     # must stay 78/78 — green == TS bytes decode on-chain
+cd ../contracts && aiken check     # must stay 83/83 — green == TS bytes decode on-chain
 ```
 
 The generated file asserts TS-encoded fixtures decode through Aiken's **generated typed deserializer** (the on-chain path) to field-identical values. CI re-runs the generator and fails on diff (drift guard).
@@ -56,6 +56,8 @@ The generated file asserts TS-encoded fixtures decode through Aiken's **generate
 8. **Aiken fn generics `<A>` don't parse** — use concrete types. Prelude has its own `Value` — always `use cardano/assets.{Value}` explicitly.
 9. **Aiken local module imports are by BASE NAME** (`use types.{...}`), constructors must be imported explicitly, multi-statement `when` branches need `{ }`, single-variant `when` must NOT have a `_` clause.
 10. **Recursion base cases**: `all_orders_valid` once rejected every happy path because `[] -> False` applied to the recursive tail too. The ≥1 requirement lives ONLY at the top level. Every recursion needs an explicit tail-accepts-empty check.
+11. **Config authenticity (E30)**: outputs at a script address are FREE to create — a look-alike `Config` datum can be planted and referenced by anyone. Every path that reads config authenticates the tx's single reference input against the spent allowance's `config_ref = (tx_id, output_index)` pin (`config_pinned_ok`); owner actions are anchored to exactly one allowance INPUT. Never add a config reader that skips the pin; never anchor owner authority on anything but the pinned config + signatures.
+12. **Blueprint `hash` is 28 bytes, not 32**: `blake2b-224(plutus_version_tag || compiledCode)` — the address credential itself (verified against pallas source; docs/VERIFIED_API_FACTS.md).
 
 ## Verification model
 
@@ -66,5 +68,6 @@ The generated file asserts TS-encoded fixtures decode through Aiken's **generate
 ## Safety rails for agents working in this repo
 
 - This codebase handles **key material and fund-moving logic**. Never add owner-key handling to `signer/` (agent keys only, by design). Never weaken a deny-by-default rule to make a test pass — fix the test or the datum, not the rule.
+- **Datum schema changes are wire-format changes** (0.2.0 added `AllowanceDatum.config_ref`): update `types.ak` + SDK `types.ts`/`jsonio.ts` + ALL fixtures + regenerate wire vectors + bump the version + CHANGELOG entry, in one commit.
 - The on-chain validator is the only enforcer; offline checks (sdk/limits.ts, CLI, MCP) are advisory mirrors. Any rule change must land in BOTH the Aiken logic and its TS mirror, with tests on each side.
 - No mainnet deployment of anything until the audit gate (SPEC §10) passes.

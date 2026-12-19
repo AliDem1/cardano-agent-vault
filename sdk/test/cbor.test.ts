@@ -124,5 +124,7 @@ test("bytes helpers round-trip with widths", () => {
 
 test("hex helpers", () => {
   assert.equal(toHex(fromHex("deadbeef")), "deadbeef");
-  assert.throws(() => fromHex("abc"));
+  assert.throws(() => fromHex("abc")); // odd length
+  assert.throws(() => fromHex("zz")); // invalid characters must throw, never silently zero-fill
+  assert.throws(() => fromHex("0a1z"));
 });

@@ -21,7 +21,7 @@ import {
   KeyObject,
 } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { resolve } from "node:path";
 import blake from "blakejs";
 
 /** DER prefixes for raw Ed25519 keys (standard, fixed). */

@@ -18,7 +18,8 @@ use cardano/assets.{
 use cardano/transaction.{InlineDatum, Input, Output, OutputReference, Transaction, find_input}
 use types.{AdapterGrant, AllowanceDatum}
 use vault_logic.{
-  config_of, decode_as_allowance, find_adapter_ref, is_allowance_datum, no_forbidden_actions,
+  config_of, config_pinned_ok, decode_as_allowance, find_adapter_ref, is_allowance_datum,
+  no_forbidden_actions,
 }
 
 use minswap_types.{
@@ -61,17 +62,24 @@ fn trigger_checks(input: OutputReference, tx: Transaction) -> Bool {
             Some(ar) ->
               when single_allowance(tx) is {
                 None -> False
+                // E30: authenticate the referenced config against the
+                // allowance's pin (defense in depth — the vault side checks
+                // too, but every config reader authenticates).
                 Some(a) ->
-                  when find_grant(a, our_hash) is {
-                    None -> False
-                    Some(grant) -> {
-                      let vault_addr = from_script(a.vault_script)
-                      let orders = outputs_at_script(tx, ar.order_script)
-                      let orders_valid = all_orders_valid(orders, grant, our_hash, vault_addr, tx)
-                      let trigger_ok = trigger_replaced(tx, trigger, our_hash)
-                      let clean = no_forbidden_actions(tx)
-                      orders_valid && trigger_ok && clean
+                  if config_pinned_ok(a, tx) {
+                    when find_grant(a, our_hash) is {
+                      None -> False
+                      Some(grant) -> {
+                        let vault_addr = from_script(a.vault_script)
+                        let orders = outputs_at_script(tx, ar.order_script)
+                        let orders_valid = all_orders_valid(orders, grant, our_hash, vault_addr, tx)
+                        let trigger_ok = trigger_replaced(tx, trigger, our_hash)
+                        let clean = no_forbidden_actions(tx)
+                        orders_valid && trigger_ok && clean
+                      }
                     }
+                  } else {
+                    False
                   }
               }
           }

@@ -94,6 +94,8 @@ fn base_allowance() -> AllowanceDatum {
     window_spent: [],
     max_fee: 200_000,
     grants: [base_grant()],
+    // E30 pin: scenario_tx's config reference identity is (txid, 1).
+    config_ref: (txid, 1),
   }
 }
 
@@ -265,6 +267,22 @@ test placement_two_valid_orders() {
     ],
   }
   placement_ok(None, PlaceOrder, trigger_ref(), tx)
+}
+
+// ================================================================= E30 config pin
+
+test placement_pinned_config_required() {
+  // E30 (defense in depth): the referenced config must BE the allowance's
+  // pinned UTxO — a planted look-alike at a different identity is refused
+  // even with valid content. (The vault side enforces the same pin; the
+  // adapter authenticates every config reader uniformly.)
+  let od = valid_order(swap_qty)
+  let tx = scenario_tx(Some(od), None, True, Some(base_config()), Some(base_allowance()), False, False)
+  let planted = Transaction {
+    ..tx,
+    reference_inputs: [mk_input_at(vault_address(), from_lovelace(cfg_ada), Some(VaultDatum.Config(base_config())), 9)],
+  }
+  placement_ok(None, PlaceOrder, trigger_ref(), planted) == False
 }
 
 // ================================================================= canceller (R2, E2)

@@ -15,7 +15,6 @@ import {
   AssetCap,
   AssetKey,
   ConfigDatum,
-  VaultDatum,
   VaultRedeemer,
 } from "./types.js";
 
@@ -135,7 +134,19 @@ export function allowanceFromJson(j: unknown): AllowanceDatum {
     windowSpent: needArray(o.windowSpent, "AllowanceDatum.windowSpent").map(assetCapFromJson),
     maxFee: needBigInt(o.maxFee, "AllowanceDatum.maxFee"),
     grants: needArray(o.grants, "AllowanceDatum.grants").map(adapterGrantFromJson),
+    configRef: configRefFromJson(o.configRef),
   };
+}
+
+/** E30 pin: `[txIdHex, outputIndex]` — txId MUST be 32 bytes (a real tx id). */
+export function configRefFromJson(j: unknown): [Uint8Array, bigint] {
+  const arr = needArray(j, "AllowanceDatum.configRef");
+  if (arr.length !== 2) throw new InputError("AllowanceDatum.configRef: expected [txIdHex, outputIndex]");
+  const txId = needHex(arr[0], "AllowanceDatum.configRef.txId");
+  if (txId.length !== 32) throw new InputError("AllowanceDatum.configRef.txId: must be 32 bytes (64 hex chars)");
+  const idx = needBigInt(arr[1], "AllowanceDatum.configRef.outputIndex");
+  if (idx < 0n) throw new InputError("AllowanceDatum.configRef.outputIndex: must be >= 0");
+  return [txId, idx];
 }
 
 export function allowanceToJson(a: AllowanceDatum): Record<string, unknown> {
@@ -156,6 +167,7 @@ export function allowanceToJson(a: AllowanceDatum): Record<string, unknown> {
       maxOrderTtl: g.maxOrderTtl.toString(),
       maxCancelTip: g.maxCancelTip.toString(),
     })),
+    configRef: [toHex(a.configRef[0]), a.configRef[1].toString()],
   };
 }
 

@@ -20,6 +20,10 @@ export interface KoiosRow {
   [key: string]: unknown;
 }
 
+/** Hard cap per request — a hung connection must never stall an agent loop. */
+const REQUEST_TIMEOUT_MS = 15_000;
+const MAX_ATTEMPTS = 3;
+
 export class KoiosProvider {
   readonly network: Network;
 
@@ -27,13 +31,13 @@ export class KoiosProvider {
     this.network = network;
   }
 
-  private async post<T>(path: string, body: unknown, attempts = 3): Promise<T> {
+  /** Shared request path: timeout on every call, exponential backoff on 429. */
+  private async request<T>(path: string, init?: RequestInit): Promise<T> {
     let lastErr: unknown = "unknown";
-    for (let i = 0; i < attempts; i++) {
+    for (let i = 0; i < MAX_ATTEMPTS; i++) {
       const res = await fetch(BASES[this.network] + path, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        ...init,
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
       if (res.ok) return (await res.json()) as T;
       if (res.status === 429) {
@@ -45,6 +49,18 @@ export class KoiosProvider {
       throw new Error(`Koios ${path} -> HTTP ${res.status}: ${text.slice(0, 200)}`);
     }
     throw lastErr instanceof Error ? lastErr : new Error(`Koios ${path} failed: ${String(lastErr)}`);
+  }
+
+  private post<T>(path: string, body: unknown): Promise<T> {
+    return this.request<T>(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  }
+
+  private get<T>(path: string): Promise<T> {
+    return this.request<T>(path);
   }
 
   /** Chunked POST (Koios body cap ~5120 bytes; sibling-verified chunk sizes). */
@@ -64,18 +80,14 @@ export class KoiosProvider {
 
   /** Chain tip (abs_slot as string from Koios — convert with BigInt()). */
   async tip(): Promise<{ abs_slot: bigint; block_height: number }> {
-    const res = await fetch(BASES[this.network] + "/tip");
-    if (!res.ok) throw new Error(`Koios /tip -> HTTP ${res.status}`);
-    const rows = (await res.json()) as Array<{ abs_slot: string; block_height: number }>;
+    const rows = await this.get<Array<{ abs_slot: string; block_height: number }>>("/tip");
     if (!Array.isArray(rows) || rows.length === 0) throw new Error("Koios /tip returned no rows");
     return { abs_slot: BigInt(rows[0].abs_slot), block_height: rows[0].block_height };
   }
 
   /** Latest epoch parameters (protocol params live here). */
   async epochParams(): Promise<KoiosRow[]> {
-    const res = await fetch(BASES[this.network] + "/epoch_params");
-    if (!res.ok) throw new Error(`Koios /epoch_params -> HTTP ${res.status}`);
-    return (await res.json()) as KoiosRow[];
+    return this.get<KoiosRow[]>("/epoch_params");
   }
 }
 

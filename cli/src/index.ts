@@ -18,28 +18,38 @@ import { dirname, resolve } from "node:path";
 import blake from "blakejs";
 
 import {
+  InputError,
+  allowanceFromJson,
   buildSwapExactInOrder,
   checkAgentSpend,
+  configFromJson,
   encode,
   encodeOrderDatumCbor,
   encodeVaultDatumCbor,
   encodeVaultRedeemerCbor,
   fromHex,
+  outflowsFromJson,
+  redeemerFromJson,
   scriptAddress,
   swapExactInDelta,
   toHex,
-} from "cardano-agent-vault-sdk";
-import {
-  InputError,
-  allowanceFromJson,
-  configFromJson,
-  outflowsFromJson,
-  redeemerFromJson,
 } from "cardano-agent-vault-sdk";
 
 const EXIT_PASS = 0;
 const EXIT_FINDINGS = 1;
 const EXIT_ERROR = 2;
+
+/** Single source of truth for `cav --version` (no drift vs package.json). */
+function pkgVersion(): string {
+  try {
+    const p = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
+      version?: string;
+    };
+    return p.version ?? "0.0.0";
+  } catch {
+    return "0.0.0";
+  }
+}
 
 function fail(msg: string): never {
   process.stderr.write(`error: ${msg}\n`);
@@ -75,7 +85,7 @@ const program = new Command();
 program
   .name("cav")
   .description("cardano-agent-vault CLI — offline-first owner/agent tooling (no keys, no network, no custody)")
-  .version("0.1.0");
+  .version(pkgVersion());
 
 // ---------------------------------------------------------------- blueprint-info
 
@@ -216,12 +226,12 @@ program
   .requiredOption("--pool-name <hex>", "pool lp_asset name")
   .option("--amount <n>", "exact swap-in amount (omit with --all)")
   .option("--all", "swap all carried amount (SAOAll)")
-  .option("--min-receive <n>", "minimum receive (default: computed via AMM formula when reserves given)", )
+  .option("--min-receive <n>", "minimum receive (default: computed via AMM formula when reserves given)")
   .option("--reserves-in <n>", "pool reserve of the input asset (enables formula-computed minimum_receive)")
   .option("--reserves-out <n>", "pool reserve of the output asset")
   .option("--fee-num <n>", "pool fee numerator (default 30)")
   .option("--fee-den <n>", "pool fee denominator (default 10000 = 0.3%)")
-  .option("--direction <a2b|b2a>", "swap direction", "a2b")
+  .option("--direction <a2b|b2a>", "swap direction (a2b = input asset A → output B)", "a2b")
   .requiredOption("--canceller <hex>", "adapter script hash (order canceller = OAMWithdrawScript)")
   .requiredOption("--vault-script <hex>", "vault script hash (success+refund receiver)")
   .requiredOption("--max-batcher-fee <n>", "max batcher fee (lovelace)")
@@ -231,6 +241,9 @@ program
   .action((opts) => {
     try {
       if (!opts.all && opts.amount === undefined) fail("provide --amount <n> or --all");
+      if (opts.direction !== "a2b" && opts.direction !== "b2a") {
+        fail(`--direction must be a2b or b2a, got ${JSON.stringify(opts.direction)}`);
+      }
       const pool = { policyId: fromHex(opts.poolPolicy), assetName: fromHex(opts.poolName) };
       const swapAmount = opts.all ? null : BigInt(opts.amount);
       let minimumReceive = opts.minReceive !== undefined ? BigInt(opts.minReceive) : 0n;
@@ -249,6 +262,13 @@ program
           swapAmount,
         );
         formulaUsed = true;
+      }
+      if (minimumReceive === 0n && !formulaUsed) {
+        // E4 residual surfaced, not hidden: a zero floor means no slippage bound.
+        process.stderr.write(
+          "warning: minimum_receive = 0 — the order carries NO slippage floor (threat E4); " +
+            "pass --min-receive or --reserves-in/--reserves-out to bound it\n",
+        );
       }
       const order = buildSwapExactInOrder({
         pool,

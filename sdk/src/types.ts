@@ -18,12 +18,12 @@ import {
   cConstr,
   cInt,
   cList,
-  cOption,
   decode,
   encode,
   fromHex,
   toHex,
 } from "./cbor.js";
+import { boolOf, bytesOf, constrOf, intOf, listOf } from "./constr.js";
 
 // ---------------------------------------------------------------- domain types
 
@@ -69,6 +69,14 @@ export interface AllowanceDatum {
   windowSpent: AssetCap[];
   maxFee: bigint;
   grants: AdapterGrant[];
+  /**
+   * E30 pin: `[txId, outputIndex]` of the legit Config UTxO this allowance
+   * was issued under. On-chain, every path authenticates the tx's referenced
+   * config against this pin (a planted look-alike config grants nothing).
+   * Wire format: CBOR tuple `[bytes, int]` — appended last (field order =
+   * wire format; mirrors contracts/lib/types.ak).
+   */
+  configRef: [Uint8Array, bigint];
 }
 
 export type VaultDatum =
@@ -96,42 +104,6 @@ export function assetKeyHex(k: AssetKey): string {
 
 export function isAdaKey(k: AssetKey): boolean {
   return k.policyId.length === 0 && k.assetName.length === 0;
-}
-
-// ---------------------------------------------------------------- decode helpers
-
-function constrOf(c: Cbor): { alt: number; fields: Cbor[] } {
-  if (c.t !== "tag") throw new Error("expected a constr (tagged) CBOR value");
-  let alt: number;
-  if (c.tag >= 121 && c.tag <= 127) alt = c.tag - 121;
-  else if (c.tag >= 1280) alt = c.tag - 1280 + 7;
-  else throw new Error(`CBOR tag ${c.tag} is not a Plutus Data constr tag`);
-  if (c.content.t !== "list") throw new Error("constr content must be a list");
-  return { alt, fields: c.content.items };
-}
-
-function intOf(c: Cbor, what: string): bigint {
-  if (c.t !== "int") throw new Error(`expected int for ${what}`);
-  return c.v;
-}
-
-function bytesOf(c: Cbor, what: string): Uint8Array {
-  if (c.t !== "bytes") throw new Error(`expected bytes for ${what}`);
-  return c.v;
-}
-
-/** Plutus Data Bool = Constr: False = Constr(0,[]), True = Constr(1,[]). */
-function boolOf(c: Cbor, what: string): boolean {
-  const { alt, fields } = constrOf(c);
-  if (fields.length !== 0) throw new Error(`bool for ${what}: Constr must have no fields`);
-  if (alt === 0) return false;
-  if (alt === 1) return true;
-  throw new Error(`bool for ${what}: unexpected alternative ${alt}`);
-}
-
-function listOf(c: Cbor, what: string): Cbor[] {
-  if (c.t !== "list") throw new Error(`expected list for ${what}`);
-  return c.items;
 }
 
 // ---------------------------------------------------------------- encoders
@@ -174,6 +146,8 @@ export function encodeAllowanceDatumCbor(a: AllowanceDatum): Cbor {
     cList(a.windowSpent.map(encAssetCap)),
     cInt(a.maxFee),
     cList(a.grants.map(encAdapterGrant)),
+    // E30 pin — tuple = CBOR list (appended last; field order = wire format).
+    cList([cBytes(a.configRef[0]), cInt(a.configRef[1])]),
   ]);
 }
 
@@ -250,30 +224,11 @@ function decAdapterGrant(c: Cbor): AdapterGrant {
 }
 
 export function decodeConfigDatum(bytes: Uint8Array): ConfigDatum {
-  const { alt, fields } = constrOf(decode(bytes));
-  if (alt !== 0 || fields.length !== 4) throw new Error("ConfigDatum: bad shape");
-  return {
-    owners: listOf(fields[0], "ConfigDatum.owners").map((o) => bytesOf(o, "owner")),
-    threshold: intOf(fields[1], "ConfigDatum.threshold"),
-    adapters: listOf(fields[2], "ConfigDatum.adapters").map(decAdapterRef),
-    paused: boolOf(fields[3], "ConfigDatum.paused"),
-  };
+  return decodeConfigDatumBytes(decode(bytes));
 }
 
 export function decodeAllowanceDatum(bytes: Uint8Array): AllowanceDatum {
-  const { alt, fields } = constrOf(decode(bytes));
-  if (alt !== 0 || fields.length !== 9) throw new Error("AllowanceDatum: bad shape");
-  return {
-    agent: bytesOf(fields[0], "AllowanceDatum.agent"),
-    vaultScript: bytesOf(fields[1], "AllowanceDatum.vaultScript"),
-    txCaps: listOf(fields[2], "txCaps").map(decAssetCap),
-    windowCap: listOf(fields[3], "windowCap").map(decAssetCap),
-    windowStart: intOf(fields[4], "windowStart"),
-    windowEnd: intOf(fields[5], "windowEnd"),
-    windowSpent: listOf(fields[6], "windowSpent").map(decAssetCap),
-    maxFee: intOf(fields[7], "maxFee"),
-    grants: listOf(fields[8], "grants").map(decAdapterGrant),
-  };
+  return decodeAllowanceDatumBytes(decode(bytes));
 }
 
 export function decodeVaultDatum(bytes: Uint8Array): VaultDatum {
@@ -298,7 +253,9 @@ function decodeConfigDatumBytes(c: Cbor): ConfigDatum {
 
 function decodeAllowanceDatumBytes(c: Cbor): AllowanceDatum {
   const { alt, fields } = constrOf(c);
-  if (alt !== 0 || fields.length !== 9) throw new Error("AllowanceDatum: bad shape");
+  if (alt !== 0 || fields.length !== 10) throw new Error("AllowanceDatum: bad shape");
+  const configRef = listOf(fields[9], "AllowanceDatum.configRef");
+  if (configRef.length !== 2) throw new Error("AllowanceDatum.configRef: bad shape");
   return {
     agent: bytesOf(fields[0], "AllowanceDatum.agent"),
     vaultScript: bytesOf(fields[1], "AllowanceDatum.vaultScript"),
@@ -309,6 +266,7 @@ function decodeAllowanceDatumBytes(c: Cbor): AllowanceDatum {
     windowSpent: listOf(fields[6], "windowSpent").map(decAssetCap),
     maxFee: intOf(fields[7], "maxFee"),
     grants: listOf(fields[8], "grants").map(decAdapterGrant),
+    configRef: [bytesOf(configRef[0], "configRef.txId"), intOf(configRef[1], "configRef.outputIndex")],
   };
 }
 

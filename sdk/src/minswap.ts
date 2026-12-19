@@ -23,6 +23,7 @@ import {
   cOption,
   decode,
 } from "./cbor.js";
+import { boolOf, bytesOf, constrOf, intOf, listOf } from "./constr.js";
 import { AssetKey, assetKeyHex } from "./types.js";
 
 // ---------------------------------------------------------------- addresses
@@ -247,40 +248,6 @@ export function encodeOrderDatumCbor(od: MOrderDatum): Cbor {
 }
 
 // ---------------------------------------------------------------- decoders
-
-function constrOf(c: Cbor): { alt: number; fields: Cbor[] } {
-  if (c.t !== "tag") throw new Error("expected constr");
-  let alt: number;
-  if (c.tag >= 121 && c.tag <= 127) alt = c.tag - 121;
-  else if (c.tag >= 1280) alt = c.tag - 1280 + 7;
-  else throw new Error(`not a constr tag: ${c.tag}`);
-  if (c.content.t !== "list") throw new Error("constr content must be list");
-  return { alt, fields: c.content.items };
-}
-
-function intOf(c: Cbor): bigint {
-  if (c.t !== "int") throw new Error("expected int");
-  return c.v;
-}
-
-function bytesOf(c: Cbor): Uint8Array {
-  if (c.t !== "bytes") throw new Error("expected bytes");
-  return c.v;
-}
-
-/** Plutus Data Bool = Constr: False = Constr(0,[]), True = Constr(1,[]). */
-function boolOf(c: Cbor): boolean {
-  const { alt, fields } = constrOf(c);
-  if (fields.length !== 0) throw new Error("bool: Constr must have no fields");
-  if (alt === 0) return false;
-  if (alt === 1) return true;
-  throw new Error(`bool: unexpected alternative ${alt}`);
-}
-
-function listOf(c: Cbor): Cbor[] {
-  if (c.t !== "list") throw new Error("expected list");
-  return c.items;
-}
 
 function decOam(c: Cbor): MOam {
   const { alt, fields } = constrOf(c);

@@ -65,6 +65,8 @@ export const FIXTURE_ALLOWANCE: AllowanceDatum = {
       maxCancelTip: 1_000_000n,
     },
   ],
+  // E30 pin fixture: 32-byte tx id + output index (mirrored in the Aiken template).
+  configRef: [h("1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef"), 1n],
 };
 
 export const FIXTURE_ORDER = buildSwapExactInOrder({
@@ -143,6 +145,7 @@ fn fixture_allowance() -> AllowanceDatum {
         max_cancel_tip: 1_000_000,
       },
     ],
+    config_ref: (#"1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef", 1),
   }
 }
 

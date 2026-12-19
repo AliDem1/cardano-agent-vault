@@ -99,6 +99,8 @@ fn base_allowance(spent: List<AssetCap>, grants: List<AdapterGrant>) -> Allowanc
     window_spent: spent,
     max_fee: 200_000,
     grants,
+    // E30 pin: the config_ref fixture's identity (txid, 1) — see config_ref().
+    config_ref: (txid, 1),
   }
 }
 
@@ -458,20 +460,33 @@ test co_signed_refuses_orders() {
 
 // ================================================================= owner path
 
+/// E30: owner actions are anchored to an allowance INPUT — the treasury-only
+/// flow rides along in the same tx (its validator run sees the same anchor).
 fn owner_sweep_tx() -> Transaction {
   let treasury = mk_input(vault_address(), from_lovelace(5_000_000), None, 3)
+  let allow = base_allowance([], base_grants())
   Transaction {
     ..placeholder,
-    inputs: [treasury],
+    inputs: [treasury, allowance_input(allow)],
     reference_inputs: [config_ref(base_config())],
-    outputs: [mk_output(from_verification_key(owner1), from_lovelace(5_000_000), None)],
+    outputs: [mk_output(from_verification_key(owner1), from_lovelace(in_ada + 5_000_000), None)],
     extra_signatories: [owner1],
     validity_range: interval.between(1_000, 2_000),
   }
 }
 
 test owner_sweep_valid() {
-  vault_spend(None, OwnerManage { action: Sweep }, owner_sweep_tx())
+  let tx = owner_sweep_tx()
+  // Both validator runs of the same tx must pass: the anchor input's run
+  // (datum = allowance) and the treasury input's run (datum = None).
+  let anchor_run =
+    vault_spend(
+      Some(VaultDatum.Allowance(base_allowance([], base_grants()))),
+      OwnerManage { action: Sweep },
+      tx,
+    )
+  let treasury_run = vault_spend(None, OwnerManage { action: Sweep }, tx)
+  anchor_run && treasury_run
 }
 
 test owner_sweep_missing_signature() {
@@ -483,6 +498,36 @@ test owner_threshold_two_of_two() {
   let cfg = ConfigDatum { ..base_config(), owners: [owner1, owner2], threshold: 2 }
   let tx = Transaction { ..owner_sweep_tx(), reference_inputs: [config_ref(cfg)], extra_signatories: [owner1] }
   vault_spend(None, OwnerManage { action: Sweep }, tx) == False
+}
+
+test owner_sweep_treasury_only_denied() {
+  // E30: no allowance anchor → no authenticated config → refuse (fail closed;
+  // beacon/token-anchored treasury flows arrive with Slice-3).
+  let treasury = mk_input(vault_address(), from_lovelace(5_000_000), None, 3)
+  let tx = Transaction {
+    ..placeholder,
+    inputs: [treasury],
+    reference_inputs: [config_ref(base_config())],
+    outputs: [mk_output(from_verification_key(owner1), from_lovelace(5_000_000), None)],
+    extra_signatories: [owner1],
+    validity_range: interval.between(1_000, 2_000),
+  }
+  vault_spend(None, OwnerManage { action: Sweep }, tx) == False
+}
+
+test owner_sweep_two_anchors_denied() {
+  // E30: exactly one anchor per owner tx (mirrors the agent path's
+  // single-allowance rule); batch sweeps run sequentially in Slice-1.
+  let allow = base_allowance([], base_grants())
+  let tx = Transaction {
+    ..placeholder,
+    inputs: [allowance_input(allow), allowance_input(allow)],
+    reference_inputs: [config_ref(base_config())],
+    outputs: [mk_output(from_verification_key(owner1), from_lovelace(2 * in_ada), None)],
+    extra_signatories: [owner1],
+    validity_range: interval.between(1_000, 2_000),
+  }
+  vault_spend(Some(VaultDatum.Allowance(allow)), OwnerManage { action: Sweep }, tx) == False
 }
 
 fn config_update_tx(new_cfg: ConfigDatum) -> Transaction {
@@ -568,4 +613,41 @@ test agent_path_ignores_extra_owner_sigs() {
   // but harmless) — the agent key must be present.
   let tx = std_tx(10_000_000, [agent, owner1], False, False, base_config(), [ada_cap(50_000_000)], [ada_cap(100_000_000)], 0)
   vault_spend(simple_datum(), AgentSpend, tx)
+}
+
+// ================================================================= E30: config authenticity
+//
+// Creating an output at a script address is FREE (validators gate spending
+// their inputs, not output creation — same fact behind E23). An attacker can
+// therefore PLANT a look-alike Config datum anywhere and reference it instead
+// of the real one. These tests pin the fix: the allowance datum pins the
+// legit config UTxO identity (tx_id, output_index) and every path that reads
+// config authenticates the reference against that pin.
+
+/// E30-a: planted config grants owner authority → theft. The attacker plants
+/// a Config UTxO with their own key as owner, references IT (identity 9,
+/// not the pinned 1), and sweeps the victim's allowance input with
+/// OwnerManage{Sweep}. Owner authority must come from the PINNED config.
+test attack_planted_config_owner_sweep() {
+  let evil = ConfigDatum { owners: [#"ee"], threshold: 1, adapters: [], paused: False }
+  let tx = Transaction {
+    ..simple_tx(),
+    reference_inputs: [mk_input(vault_address(), from_lovelace(cfg_ada), Some(VaultDatum.Config(evil)), 9)],
+    outputs: [mk_output(from_verification_key(#"ee"), from_lovelace(in_ada), None)],
+  }
+  vault_spend(simple_datum(), OwnerManage { action: Sweep }, tx) == False
+}
+
+/// E30-b: pause bypass via planted config copy. The attacker references an
+/// unpaused config COPY at a different identity (9) instead of the pinned
+/// one (1) — ignoring any pause the owner set on the real config UTxO. The
+/// pin must reject the wrong identity even when the datum CONTENT is valid.
+test attack_planted_config_pause_bypass() {
+  let copy = base_config() // valid content, wrong identity
+  let tx = std_tx(10_000_000, [agent], False, False, copy, [ada_cap(50_000_000)], [ada_cap(100_000_000)], 0)
+  let tx2 = Transaction {
+    ..tx,
+    reference_inputs: [mk_input(vault_address(), from_lovelace(cfg_ada), Some(VaultDatum.Config(copy)), 9)],
+  }
+  vault_spend(simple_datum(), AgentSpend, tx2) == False
 }

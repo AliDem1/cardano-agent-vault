@@ -23,6 +23,7 @@ const ALLOWANCE = {
   windowSpent: [],
   maxFee: "200000",
   grants: [],
+  configRef: ["1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef", "1"],
 };
 
 async function connectedClient(): Promise<Client> {
@@ -120,6 +121,37 @@ test("encode_datum: allowance → d87a prefix (Constr 1)", async () => {
   const out = textOf(res);
   assert.equal(out.kind, "VaultDatum.Allowance");
   assert.ok((out.hex as string).startsWith("d87a"));
+  await client.close();
+});
+
+test("build_order: invalid direction → isError (never a silent fallback)", async () => {
+  const client = await connectedClient();
+  const res = await client.callTool({
+    name: "cav_build_order",
+    arguments: {
+      poolPolicy: "0a11c3",
+      poolName: "0bee",
+      amount: "100",
+      direction: "xyz",
+      canceller: "dd",
+      vaultScript: "11",
+      maxBatcherFee: "2000000",
+      expiry: "1500",
+      maxTip: "500000",
+    },
+  });
+  assert.equal(res.isError, true);
+  await client.close();
+});
+
+test("check_limits: allowance missing configRef → isError (E30 pin required)", async () => {
+  const client = await connectedClient();
+  const { configRef: _removed, ...noPin } = ALLOWANCE;
+  const res = await client.callTool({
+    name: "cav_check_limits",
+    arguments: { allowance: noPin, config: CONFIG },
+  });
+  assert.equal(res.isError, true);
   await client.close();
 });
 

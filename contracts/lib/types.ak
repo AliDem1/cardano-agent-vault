@@ -55,6 +55,13 @@ pub type AllowanceDatum {
   window_spent: List<AssetCap>, // accounting; monotonically increasing; updated on continuation
   max_fee: Int,              // lovelace cap on the tx fee
   grants: List<AdapterGrant>,
+  /// E30: identity `(tx_id, output_index)` of the LEGIT Config UTxO this
+  /// allowance was issued under. Outputs at a script address are free to
+  /// create, so a look-alike Config can be planted and referenced; every
+  /// path that reads config authenticates the tx's reference input against
+  /// this pin. Rotating the config invalidates allowances pinned to the old
+  /// UTxO (fail closed) until owners re-issue.
+  config_ref: (ByteArray, Int),
 }
 
 /// Discriminants: Config = 0, Allowance = 1.

@@ -31,6 +31,7 @@ function fixtureAllowance(overrides: Partial<AllowanceDatum> = {}): AllowanceDat
     windowSpent: [],
     maxFee: 200_000n,
     grants: [],
+    configRef: [h("1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef"), 1n],
     ...overrides,
   };
 }

@@ -27,6 +27,7 @@ const ALLOWANCE = {
   windowSpent: [],
   maxFee: "200000",
   grants: [],
+  configRef: ["1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef", "1"],
 };
 
 interface RunResult {
@@ -156,6 +157,29 @@ test("build-order: missing amount → exit 2", () => {
   const r = run(
     [
       "build-order", "--pool-policy", "0a11c3", "--pool-name", "0bee",
+      "--canceller", "dd", "--vault-script", "11", "--max-batcher-fee", "2000000",
+      "--expiry", "1500", "--max-tip", "500000", "--json",
+    ],
+  );
+  assert.equal(r.status, 2);
+});
+
+test("build-order: invalid direction → exit 2 (never a silent fallback)", () => {
+  const r = run(
+    [
+      "build-order", "--pool-policy", "0a11c3", "--pool-name", "0bee", "--amount", "100",
+      "--direction", "xyz",
+      "--canceller", "dd", "--vault-script", "11", "--max-batcher-fee", "2000000",
+      "--expiry", "1500", "--max-tip", "500000", "--json",
+    ],
+  );
+  assert.equal(r.status, 2);
+});
+
+test("build-order: invalid hex → exit 2 (strict fromHex at the boundary)", () => {
+  const r = run(
+    [
+      "build-order", "--pool-policy", "zz", "--pool-name", "0bee", "--amount", "100",
       "--canceller", "dd", "--vault-script", "11", "--max-batcher-fee", "2000000",
       "--expiry", "1500", "--max-tip", "500000", "--json",
     ],

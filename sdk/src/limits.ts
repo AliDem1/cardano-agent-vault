@@ -8,6 +8,7 @@
  * rejection, so an offline "ok" never contradicts an on-chain accept.
  */
 
+import { fromHex } from "./cbor.js";
 import { AllowanceDatum, AssetCap, AssetKey, ConfigDatum, assetKeyHex, isAdaKey } from "./types.js";
 
 export interface LimitFinding {
@@ -158,7 +159,7 @@ export function projectedWindowSpent(
       // Reconstruct the key from the hex ("policy.asset")
       const [p, n] = hex.split(".");
       result.set(hex, {
-        key: { policyId: hexToBytes(p), assetName: hexToBytes(n) },
+        key: { policyId: fromHex(p ?? ""), assetName: fromHex(n ?? "") },
         cap: delta,
       });
     }
@@ -166,13 +167,7 @@ export function projectedWindowSpent(
   return [...result.values()].map(({ key, cap }) => ({ key, cap }));
 }
 
-function hexToBytes(h: string): Uint8Array {
-  const out = new Uint8Array(h.length / 2);
-  for (let i = 0; i < out.length; i++) out[i] = parseInt(h.slice(i * 2, i * 2 + 2), 16);
-  return out;
-}
-
 /** Convenience: is this outflow key the ADA convention? */
 export function isAdaHex(hex: string): boolean {
-  return hex === ADA_HEX || isAdaKey({ policyId: hexToBytes(hex.split(".")[0] ?? ""), assetName: hexToBytes(hex.split(".")[1] ?? "") });
+  return hex === ADA_HEX || isAdaKey({ policyId: fromHex(hex.split(".")[0] ?? ""), assetName: fromHex(hex.split(".")[1] ?? "") });
 }

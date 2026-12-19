@@ -12,7 +12,7 @@ Read [AGENTS.md](AGENTS.md) first — it holds the encoding invariants that are 
 
 ## Rules of the road
 
-1. **Field order in `contracts/lib/types.ak` and `minswap_types.ak` is the wire format.** Never reorder. New fields append at the end. Any schema change ⇒ regenerate wire vectors (`cd sdk && node --import tsx scripts/gen-vectors.mts`) ⇒ `aiken check` green ⇒ note the audit-scope diff in `docs/AUDIT_SCOPE.md`.
+1. **Field order in `contracts/lib/types.ak` and `minswap_types.ak` is the wire format.** Never reorder. New fields append at the end. Any schema change ⇒ update the SDK mirror (`sdk/src/types.ts` + `jsonio.ts`) + ALL fixtures ⇒ regenerate wire vectors (`cd sdk && node --import tsx scripts/gen-vectors.mts`) ⇒ `aiken check` green ⇒ bump the version + CHANGELOG ⇒ note the audit-scope diff in `docs/AUDIT_SCOPE.md` — all in one commit.
 2. **A rule change lands twice**: the Aiken logic (`vault_logic.ak` / `minswap_rules.ak`) AND its TS mirror (`sdk/src/limits.ts` etc.), each with tests. The on-chain validator is the enforcer; offline checks are advisory mirrors — they must never disagree.
 3. **Deny-by-default**: new checks reject on missing/unknown/foreign data. Never "allow unless X" for anything touching value.
 4. **No owner-key code paths** anywhere in `signer/`, `cli/`, or `mcp/` — agent keys only, by design.
@@ -33,7 +33,7 @@ Read [AGENTS.md](AGENTS.md) first — it holds the encoding invariants that are 
 
 ## Pre-PR checklist
 
-- [ ] `npm run verify` green (contracts 78 · sdk 50 · cli 12 · mcp 6 · signer 5 — or more)
+- [ ] `npm run verify` green (contracts 83 · sdk 50 · cli 14 · mcp 8 · signer 5 — or more)
 - [ ] Wire vectors regenerated + no diff (or intentional diff documented)
 - [ ] New threat edges recorded in `docs/THREAT_MODEL.md` with a test-or-reason disposition
 - [ ] Docs updated (SPEC/AGENTS/README as relevant)

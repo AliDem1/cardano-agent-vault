@@ -132,9 +132,21 @@ function findBlueprint(explicit?: string): string {
   throw new InputError("contracts/plutus.json not found — run `npm run contracts:build` first");
 }
 
+/** Single source of truth for the server version (no drift vs package.json). */
+function pkgVersion(): string {
+  try {
+    const p = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
+      version?: string;
+    };
+    return p.version ?? "0.0.0";
+  } catch {
+    return "0.0.0";
+  }
+}
+
 export function createServer(): Server {
   const server = new Server(
-    { name: "cardano-agent-vault", version: "0.1.0" },
+    { name: "cardano-agent-vault", version: pkgVersion() },
     { capabilities: { tools: {} } },
   );
 
@@ -201,9 +213,13 @@ export function createServer(): Server {
           );
           formulaUsed = true;
         }
+        const direction = s("direction") ?? "a2b";
+        if (direction !== "a2b" && direction !== "b2a") {
+          throw new InputError(`direction: expected a2b|b2a, got ${JSON.stringify(direction)}`);
+        }
         const order = buildSwapExactInOrder({
           pool: { policyId: fromHex(s("poolPolicy")!), assetName: fromHex(s("poolName")!) },
-          aToBDirection: (s("direction") ?? "a2b") === "a2b",
+          aToBDirection: direction === "a2b",
           swapAmount: useAll ? null : BigInt(amount!),
           minimumReceive,
           cancellerScript: fromHex(s("canceller")!),

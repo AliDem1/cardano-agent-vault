@@ -1,0 +1,8 @@
+# Production hygiene: normalize to LF in the repo, check out LF everywhere.
+* text=auto eol=lf
+
+# Generated/binary artifacts that must never be re-normalized or diffed noisily.
+package-lock.json text eol=lf
+contracts/aiken.lock text eol=lf
+*.png binary
+*.jpg binary

@@ -1,6 +1,6 @@
 {
   "name": "cardano-agent-vault",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "On-chain bounded-permission vaults for AI agents doing DeFi on Cardano — caps, allowlists and kill switches enforced by the ledger, not a server. Never holds owner keys.",
   "type": "module",
   "license": "MIT",
@@ -39,8 +39,9 @@
     "contracts:check": "cd contracts && aiken check",
     "contracts:build": "cd contracts && aiken build",
     "typecheck": "npm run typecheck --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
-    "verify": "npm run contracts:check && npm run contracts:build && npm run typecheck && npm test"
+    "verify": "npm run contracts:check && npm run contracts:build && npm run typecheck && npm run build && npm test"
   },
   "devDependencies": {
     "@aiken-lang/aiken": "1.1.24",

@@ -11,7 +11,7 @@ use aiken/collection/list
 use aiken/interval.{Finite}
 use cardano/address.{Script, from_script}
 use cardano/assets.{AssetName, PolicyId, Value, flatten, is_zero, zero}
-use cardano/transaction.{InlineDatum, Input, Output, Transaction}
+use cardano/transaction.{InlineDatum, Input, Output, OutputReference, Transaction}
 
 use types.{
   AdapterGrant, AdapterRef, Allowance, AllowanceDatum, AssetCap, AssetKey, Config, ConfigDatum,
@@ -28,7 +28,7 @@ pub fn vault_spend(datum: Option<VaultDatum>, r: VaultRedeemer, tx: Transaction)
       when r is {
         AgentSpend -> agent_path(datum, cfg, tx, False)
         CoSignedSpend -> agent_path(datum, cfg, tx, True)
-        OwnerManage { action } -> owner_path(action, datum, cfg, tx)
+        OwnerManage { action } -> owner_path(action, cfg, tx)
       }
   }
 }
@@ -84,19 +84,43 @@ fn option_is_some(o: Option<a>) -> Bool {
 
 /// Every vault tx carries exactly one reference input: the current Config
 /// UTxO (inline datum). Uniform across all paths; simple to audit.
-pub fn config_of(tx: Transaction) -> Option<ConfigDatum> {
+/// Returns the reference WITH its ledger identity (tx_id, output_index) —
+/// the pin source for E30 config authentication.
+pub fn config_input_of(tx: Transaction) -> Option<(OutputReference, ConfigDatum)> {
   when tx.reference_inputs is {
     [single] ->
       when single.output.datum is {
         InlineDatum(d) ->
           if is_config_datum(d) {
-            decode_as_config(d)
+            when decode_as_config(d) is {
+              Some(c) -> Some((single.output_reference, c))
+              None -> None
+            }
           } else {
             None
           }
         _ -> None
       }
     _ -> None
+  }
+}
+
+pub fn config_of(tx: Transaction) -> Option<ConfigDatum> {
+  when config_input_of(tx) is {
+    Some((_, c)) -> Some(c)
+    None -> None
+  }
+}
+
+/// E30: the referenced config must BE the UTxO pinned in the allowance.
+/// A planted look-alike (free to create at any address — E23's fact) with
+/// different content or a copied datum at a different identity grants
+/// nothing: the identity is unforgeable (tx ids are hash preimages).
+pub fn config_pinned_ok(a: AllowanceDatum, tx: Transaction) -> Bool {
+  let (pin_tid, pin_idx) = a.config_ref
+  when config_input_of(tx) is {
+    Some((r, _)) -> r.transaction_id == pin_tid && r.output_index == pin_idx
+    None -> False
   }
 }
 
@@ -374,6 +398,7 @@ fn expected_allowance(a: AllowanceDatum, deltas: List<AssetCap>) -> AllowanceDat
     window_spent: merge_caps(a.window_spent, deltas, a.window_spent),
     max_fee: a.max_fee,
     grants: a.grants,
+    config_ref: a.config_ref,
   }
 }
 
@@ -443,7 +468,9 @@ fn allowance_value(tx: Transaction) -> Value {
 
 fn agent_path(datum: Option<VaultDatum>, cfg: ConfigDatum, tx: Transaction, cosigned: Bool) -> Bool {
   when datum is {
-    Some(Allowance(a)) -> agent_checks(a, cfg, tx, cosigned)
+    // E30: authenticate the config against the allowance's pin BEFORE any
+    // rule reads it (closes the planted-config pause bypass).
+    Some(Allowance(a)) -> config_pinned_ok(a, tx) && agent_checks(a, cfg, tx, cosigned)
     _ -> False
   }
 }
@@ -520,31 +547,53 @@ fn continuation_outputs(tx: Transaction) -> List<Output> {
   })
 }
 
-fn owner_path(action: OwnerAction, datum: Option<VaultDatum>, cfg: ConfigDatum, tx: Transaction) -> Bool {
-  let owners_ok = owners_signed(cfg.owners, tx.extra_signatories) >= cfg.threshold
-  if !owners_ok {
-    False
-  } else {
-    when action is {
-      Sweep -> True
-      UpdateConfig { config } -> config_valid(config) && has_config_output(tx, config)
-      SetPaused { paused } -> {
-        let new_cfg =
-          ConfigDatum { owners: cfg.owners, threshold: cfg.threshold, adapters: cfg.adapters, paused }
-        config_valid(new_cfg) && has_config_output(tx, new_cfg)
+/// E30: owner authority is anchored to an allowance INPUT — the config must
+/// be the one THAT allowance pins, so a planted config can never mint owner
+/// authority. Exactly one allowance input per owner tx (mirrors the agent
+/// path's single-allowance rule); datum-less treasury inputs ride along in
+/// the same tx (their validator runs see the same anchor). A tx with no
+/// allowance anchor has no authenticated config and is refused (fail closed:
+/// treasury-only sweeps wait for the beacon/token design, threat E30).
+fn owner_path(action: OwnerAction, cfg: ConfigDatum, tx: Transaction) -> Bool {
+  let anchors =
+    list.filter(tx.inputs, fn(i) {
+      when i.output.datum is {
+        InlineDatum(d) -> is_allowance_datum(d)
+        _ -> False
       }
-      Revoke -> revoke_ok(datum, tx)
-    }
+    })
+  when anchors is {
+    [single] ->
+      when single.output.datum is {
+        InlineDatum(d) ->
+          when decode_as_allowance(d) is {
+            Some(a) ->
+              config_pinned_ok(a, tx) &&
+              owners_signed(cfg.owners, tx.extra_signatories) >= cfg.threshold &&
+              owner_action_ok(action, cfg, tx)
+            None -> False
+          }
+        _ -> False
+      }
+    _ -> False
   }
 }
 
-fn revoke_ok(datum: Option<VaultDatum>, tx: Transaction) -> Bool {
-  let is_allowance =
-    when datum is {
-      Some(Allowance(_)) -> True
-      _ -> False
+fn owner_action_ok(action: OwnerAction, cfg: ConfigDatum, tx: Transaction) -> Bool {
+  when action is {
+    Sweep -> True
+    UpdateConfig { config } -> config_valid(config) && has_config_output(tx, config)
+    SetPaused { paused } -> {
+      let new_cfg =
+        ConfigDatum { owners: cfg.owners, threshold: cfg.threshold, adapters: cfg.adapters, paused }
+      config_valid(new_cfg) && has_config_output(tx, new_cfg)
     }
+    Revoke -> revoke_ok(tx)
+  }
+}
+
+fn revoke_ok(tx: Transaction) -> Bool {
   let single_input = list.length(tx.inputs) == 1
   let no_cont = list.length(continuation_outputs(tx)) == 0
-  is_allowance && single_input && no_cont
+  single_input && no_cont
 }

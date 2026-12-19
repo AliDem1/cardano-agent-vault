@@ -2,6 +2,28 @@
 
 All notable changes to this project. Format follows Keep-a-Changelog; the repo history is part of the audit trail.
 
+## [0.2.0] — 2026-12-19 (production-standard review: E30 security fix + hardening)
+
+### Security — E30 fixed (found during the production-standard review)
+- **Vulnerability**: outputs at a script address are free to create, so an attacker could plant a look-alike `Config` datum and reference it instead of the real one. Pre-fix this granted forged owner authority (`OwnerManage{Sweep}` over a victim allowance input = theft — owner_path had no accounting) and allowed pause bypass (reference an unpaused copy).
+- **Fix**: `AllowanceDatum.config_ref = (tx_id, output_index)` pins the legit Config UTxO. `config_pinned_ok` authenticates the tx's single reference input against the pin on EVERY path that reads config (agent, co-signed, owner, adapter). Owner actions are now anchored to exactly one allowance INPUT; treasury inputs ride along in the same tx; treasury-only owner txs fail closed until the Slice-3 beacon/token design.
+- **Regressions (5 new tests)**: `attack_planted_config_owner_sweep`, `attack_planted_config_pause_bypass` (both proven RED against 0.1.0 before the fix), `placement_pinned_config_required`, `owner_sweep_treasury_only_denied`, `owner_sweep_two_anchors_denied`. Contracts now **83/83** (43 vault + 29 adapter + 7 encoding + 4 wire vectors).
+- **Wire-format change**: `config_ref` appended to `AllowanceDatum` (field order = wire format). Wire vectors regenerated; SDK `types.ts`/`jsonio.ts` updated in lockstep (strict JSON parsing: 32-byte tx id required).
+- Docs: THREAT_MODEL E30 + E23 cross-note, SPEC §18.1/§18.2 synced to the implemented schema, AUDIT_SCOPE + VERIFIED_API_FACTS + AGENTS invariants updated.
+
+### Hardening & quality
+- **Strict `fromHex`** — invalid hex characters now throw instead of silently zero-filling (input-boundary corruption class); tested.
+- **`direction` validated** in CLI (`--direction`) and MCP (`cav_build_order`) — previously any invalid value silently became `b2a`.
+- **Koios provider**: request timeout (15s) on every call + 429 backoff on all endpoints (was POST-only, no timeout).
+- **DRY**: shared wire primitives extracted to `sdk/src/constr.ts` (was duplicated in types.ts/minswap.ts); duplicate decode paths collapsed; `limits.ts` uses the SDK codec.
+- **tsconfig**: `noUnusedLocals` + `noUnusedParameters` enabled (caught 2 dead imports immediately).
+- **Version single-sourced**: `cav --version` and the MCP serverInfo now read package.json (no drift).
+- **Build verified**: `tsc` build added to `verify` + CI (dist artifacts smoke-tested: CLI + MCP handshake run from dist).
+- CLI: merged duplicate SDK import block; `minimum_receive = 0` now prints an explicit E4 warning; fixed option-description typo.
+- New regression tests: CLI 12→14 (invalid direction, invalid hex), MCP 6→8 (invalid direction, missing `configRef`). Suites now 160 total (83 contracts + 77 TS).
+- Package metadata completed for `mcp` + `signer` (repository/files/main/exports/keywords).
+- `.gitattributes` (LF enforcement); CHANGELOG trailing newline.
+
 ## [0.1.0] — 2026-12-19 (Slice-1: built & offline-verified)
 
 ### Contracts (Aiken 1.1.24 · Plutus V3 · Conway) — 78/78 tests
@@ -32,4 +54,4 @@ All notable changes to this project. Format follows Keep-a-Changelog; the repo h
 - README / AGENTS / CONTRIBUTING / SECURITY / CI (offline suites + wire-vector drift guard).
 
 ### Not yet (explicitly)
-- On-chain tx build/sign/submit wiring; devnet E2E; preprod attack replays & budget measurements; OQ-2 real-datum verification; OQ-3 validity-unit probe; cancellation (Slice-2); LP/claims (Slice-3); allowance-token authentication; audit; any mainnet deployment.
+- On-chain tx build/sign/submit wiring; devnet E2E; preprod attack replays & budget measurements; OQ-2 real-datum verification; OQ-3 validity-unit probe; cancellation (Slice-2); LP/claims (Slice-3); allowance-token authentication; beacon/token-anchored treasury owner flows (E30 follow-up); audit; any mainnet deployment.

@@ -19,7 +19,7 @@ jobs:
       - name: Install
         run: npm install
 
-      - name: Contracts (aiken check — 78 tests)
+      - name: Contracts (aiken check — 83 tests)
         run: npm run contracts:check
 
       - name: Contracts build (blueprint)
@@ -32,6 +32,9 @@ jobs:
 
       - name: Typecheck (all workspaces)
         run: npm run typecheck --workspaces --if-present
+
+      - name: Build (all workspaces — dist must compile)
+        run: npm run build --workspaces --if-present
 
       - name: Tests (sdk · cli · mcp · signer)
         run: npm test --workspaces --if-present

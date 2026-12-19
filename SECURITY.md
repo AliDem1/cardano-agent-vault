@@ -11,13 +11,14 @@ cardano-agent-vault is **fund-moving infrastructure**. Its security model is del
 
 ## Threat model
 
-`docs/THREAT_MODEL.md` — every edge (E1–E29) maps to a test or a written disposition. Open questions/gates (OQ-1/2/3) are listed there with their resolution paths.
+`docs/THREAT_MODEL.md` — every edge (E1–E30) maps to a test or a written disposition. Open questions/gates (OQ-1/2/3) are listed there with their resolution paths.
 
 ## Known limitations (current, honest)
 
 - Slice-1 is **offline-verified only**. No devnet E2E, preprod attack replays, or budget measurements have run yet — they are the next milestone (SPEC §14), not completed work.
 - Wire compatibility with **real** Minswap datums is pending structural verification (OQ-2) against live mainnet/preprod example transactions; the encoder conventions themselves are CSL+Aiken-verified.
 - Allowance UTxOs are not yet token-authenticated (E23/E25 — fix lands Slice-3). No victim-fund impact; tooling-provenance impact only.
+- **E30 (planted config → forged owner authority) was found and fixed in 0.2.0** — every config-reading path authenticates the reference against the allowance's `config_ref` pin, with attack-regression tests. Consequence accepted for Slice-1: treasury-only owner transactions (no allowance anchor) fail closed until the Slice-3 beacon/token design.
 
 ## Reporting a vulnerability
 
@@ -31,4 +32,5 @@ cardano-agent-vault is **fund-moving infrastructure**. Its security model is del
 
 | Version | Status |
 |---|---|
-| 0.1.x | Pre-audit, offline-verified. **Not for mainnet use.** |
+| 0.2.x | Pre-audit, offline-verified; E30 fixed. **Not for mainnet use.** |
+| 0.1.x | Pre-audit, offline-verified. Superseded by 0.2.0 (datum schema change). **Not for mainnet use.** |

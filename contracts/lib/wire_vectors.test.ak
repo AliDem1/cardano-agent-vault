@@ -46,6 +46,7 @@ fn fixture_allowance() -> AllowanceDatum {
         max_cancel_tip: 1_000_000,
       },
     ],
+    config_ref: (#"1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef", 1),
   }
 }
 
@@ -69,7 +70,7 @@ fn fixture_order() -> MOrderDatum {
 }
 
 test ts_wire_allowance_datum() {
-  when deserialise(#"d87a9fd8799f41aa41119fd8799fd8799f4040ff1a02faf080ffff9fd8799fd8799f4040ff1a05f5e100ffff1903e81907d0801a00030d409fd8799f41dd9fd8799f430a11c3420beeffff9f00ff1a001e84801927101a000f4240ffffffff") is {
+  when deserialise(#"d87a9fd8799f41aa41119fd8799fd8799f4040ff1a02faf080ffff9fd8799fd8799f4040ff1a05f5e100ffff1903e81907d0801a00030d409fd8799f41dd9fd8799f430a11c3420beeffff9f00ff1a001e84801927101a000f4240ffff9f58201234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef01ffffff") is {
     Some(d) -> {
       expect vd: VaultDatum = d
       when vd is {

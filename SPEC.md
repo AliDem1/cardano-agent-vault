@@ -437,16 +437,20 @@ pub type ConfigDatum {
 }
 
 pub type AdapterGrant {
-  adapter: ByteArray,           // adapter script hash this grant applies to
-  pools: List<ByteArray>,       // allowed lp_asset units (policy_id ++ asset_name)
+  adapter_script: ByteArray,    // adapter script hash this grant applies to
+  pools: List<AssetKey>,        // allowed lp_asset identities
   steps: List<Int>,             // allowed OrderStep discriminants (Slice-1: [0] = SwapExactIn)
   max_batcher_fee: Int,
-  max_order_ttl: Int,           // slots
+  max_order_ttl: Int,           // slack beyond the tx upper bound for order expiry
+  max_cancel_tip: Int,          // lovelace cap for expired-order cancellation tips
 }
 
+// Slice-1 implemented schema — contracts/lib/types.ak is authoritative.
+// (The `token` field below was deferred to Slice-3 vault-minted allowance
+// tokens — the E23/E30 provenance fix; see docs/THREAT_MODEL.md.)
 pub type AllowanceDatum {
   agent: ByteArray,             // 28-byte pub-key hash
-  token: ByteArray,             // allowance-token unit identifying this allowance
+  vault_script: ByteArray,      // vault validator script hash
   tx_caps: List<AssetCap>,      // per-tx per-asset (incl. ADA entry)
   window_cap: List<AssetCap>,   // per-window per-asset; invariant tx_cap ≤ window_cap per asset
   window_start: Int,            // slot
@@ -454,6 +458,9 @@ pub type AllowanceDatum {
   window_spent: List<AssetCap>, // accounting; monotonically increasing; self-updated on continuation
   max_fee: Int,                 // lovelace
   grants: List<AdapterGrant>,
+  config_ref: (ByteArray, Int), // E30 pin: (tx_id, output_index) of the legit Config
+                                 // UTxO — every config-reading path authenticates the
+                                 // tx's reference input against this (threat E30)
 }
 
 pub type OwnerAction {
@@ -476,9 +483,9 @@ pub type VaultRedeemer {
 
 | Redeemer | Input datum | Required witnesses | Checks |
 |---|---|---|---|
-| `AgentSpend` | Allowance | agent key | not paused · slot ∈ [window_start, window_end] · **single input = this allowance** · exactly one continuation output (same token + agent; datum == computed expected state: identical caps/grants/agent/window, `window_spent` = old + spent) · spent(asset) = input − vault-address outputs, per asset ≤ tx_cap · window_spent_new ≤ window_cap · ADA outflow has an ADA cap entry and fee ≤ max_fee (fee counted in spent) · order outputs only when a matching adapter withdrawal is present and a grant exists · no mint/withdraw/certs/votes/proposals/treasury-donations |
+| `AgentSpend` | Allowance | agent key | **reference config identity == allowance `config_ref` pin (E30)** · not paused · slot ∈ [window_start, window_end] · **single input = this allowance** · exactly one continuation output (same agent; datum == computed expected state: identical caps/grants/agent/window/`config_ref`, `window_spent` = old + spent) · spent(asset) = input − vault-address outputs, per asset ≤ tx_cap · window_spent_new ≤ window_cap · ADA outflow has an ADA cap entry and fee ≤ max_fee (fee counted in spent) · order outputs only when a matching adapter withdrawal is present and a grant exists · no mint/withdraw/certs/votes/proposals/treasury-donations |
 | `CoSignedSpend` | Allowance | agent key **and** owner threshold | everything AgentSpend enforces **except the caps** (that is the escalation path); Slice-1 refuses script/order destinations (treasury-funded orders = PV-202) |
-| `OwnerManage` | Config / Allowance / treasury | owner threshold | `Sweep`: inputs = any vault-address UTxOs, outputs unrestricted (owner controls funds) · `UpdateConfig`: new ConfigDatum validated (threshold ≥ 1, owners non-empty, adapter hashes well-formed) · `SetPaused`: as named · `Revoke`: allowance UTxO returns to the vault address (agent loses access; I1) |
+| `OwnerManage` | Allowance (anchor — E30) | owner threshold | **exactly one allowance INPUT anchors the tx; the referenced config must match THAT allowance's `config_ref` pin (E30 — treasury-only owner txs fail closed until the Slice-3 beacon/token design)** · `Sweep`: outputs unrestricted (owner controls funds; treasury inputs ride along in the same tx) · `UpdateConfig`: new ConfigDatum validated (threshold ≥ 1, owners non-empty, distinct) + carried by an output · `SetPaused`: as named · `Revoke`: single input, no continuation (agent loses access; I1) |
 
 `AgentSpend` always continues the allowance (no drain path) — draining is owner `Sweep`/`Revoke` only.
 

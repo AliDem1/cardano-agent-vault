@@ -48,6 +48,7 @@ const allowance = {
       maxCancelTip: 1_000_000n,
     },
   ],
+  configRef: [fromHex("1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef"), 1n], // E30 pin
 };
 
 const config = {
