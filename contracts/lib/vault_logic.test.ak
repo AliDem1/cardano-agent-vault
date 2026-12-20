@@ -387,6 +387,67 @@ test agent_spend_foreign_input() {
   vault_spend(simple_datum(), AgentSpend, tx2) == False
 }
 
+test agent_spend_input_at_unregistered_script_denied() {
+  // Every NON-allowance input must be a pinned-adapter trigger. An extra
+  // input at any other script address (here: unregistered script #"77")
+  // → deny. Mutation-proven 0.3.18: dropping the adapter_pinned check in
+  // all_triggers flips this red (the foreign-INPUT leg was tested; the
+  // registered-script leg was not).
+  let tx = Transaction {
+    ..simple_tx(),
+    inputs: [
+      mk_input(vault_address(), from_lovelace(in_ada), Some(VaultDatum.Allowance(base_allowance([], base_grants()))), 0),
+      mk_input(from_script(#"77"), from_lovelace(cfg_ada), None, 7),
+    ],
+  }
+  vault_spend(simple_datum(), AgentSpend, tx) == False
+}
+
+test agent_spend_orders_without_grant_denied() {
+  // Order output at a REGISTERED order-script address, but the allowance
+  // carries NO grant for that adapter → the orders_ok grants-leg denies.
+  // (The adapter side pins grants per-order; the vault side re-checks the
+  // grant exists before any order output is acceptable.) Mutation-proven
+  // 0.3.18: dropping the grant check flips this red.
+  let allow = base_allowance([], []) // no grants
+  let cont = base_allowance([ada_cap(10_000_000)], [])
+  let tx = Transaction {
+    ..placeholder,
+    inputs: [
+      mk_input(vault_address(), from_lovelace(in_ada), Some(VaultDatum.Allowance(allow)), 0),
+      trigger_input(),
+    ],
+    reference_inputs: [config_ref(base_config())],
+    outputs: [
+      order_output(5_000_000),
+      mk_output(vault_address(), from_lovelace(in_ada - 10_000_000), Some(VaultDatum.Allowance(cont))),
+    ],
+    extra_signatories: [agent],
+    validity_range: interval.between(1_000, 2_000),
+  }
+  vault_spend(Some(VaultDatum.Allowance(allow)), AgentSpend, tx) == False
+}
+
+test agent_spend_parameter_datum_mismatch_refused() {
+  // The datum PARAMETER must EQUAL the tx's embedded allowance datum
+  // (belt-and-suspenders: the ledger always passes the spent input's own
+  // datum, but a mismatch must refuse — the invariant-#16 false-reason
+  // class). Input carries NO grants; the parameter (simple_datum) carries
+  // base_grants() → every other field identical. Mutation-proven 0.3.18:
+  // forcing the matches leg True flips this red.
+  let tx = Transaction {
+    ..placeholder,
+    inputs: [mk_input(vault_address(), from_lovelace(in_ada), Some(VaultDatum.Allowance(base_allowance([], []))), 0)],
+    reference_inputs: [config_ref(base_config())],
+    outputs: [
+      mk_output(vault_address(), from_lovelace(in_ada - 10_000_000), Some(VaultDatum.Allowance(base_allowance([ada_cap(10_000_000)], base_grants())))),
+    ],
+    extra_signatories: [agent],
+    validity_range: interval.between(1_000, 2_000),
+  }
+  vault_spend(simple_datum(), AgentSpend, tx) == False
+}
+
 test agent_spend_with_mint() {
   let tx = Transaction { ..simple_tx(), mint: from_asset(#"ff", #"", 1) }
   vault_spend(simple_datum(), AgentSpend, tx) == False
@@ -691,6 +752,14 @@ test owner_update_config_threshold_above_owners_denied() {
   // the upper leg — mutation-proven 0.3.16: relaxing `threshold <= len`
   // flips it red.)
   let bad = ConfigDatum { ..base_config(), threshold: 2 }
+  vault_spend(None, OwnerManage { action: UpdateConfig { config: bad } }, config_update_tx(bad)) == False
+}
+
+test owner_update_config_duplicate_owners_denied() {
+  // Duplicate owners violate config_valid's all_distinct leg (an m-of-n
+  // with repeats lets the same key satisfy the threshold twice).
+  // Mutation-proven 0.3.18: disabling all_distinct flips this red.
+  let bad = ConfigDatum { ..base_config(), owners: [owner1, owner1], threshold: 1 }
   vault_spend(None, OwnerManage { action: UpdateConfig { config: bad } }, config_update_tx(bad)) == False
 }
 

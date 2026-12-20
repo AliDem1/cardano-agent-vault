@@ -2,6 +2,36 @@
 
 All notable changes to this project. Format follows Keep-a-Changelog; the repo history is part of the audit trail.
 
+## [0.3.18] — 2026-12-20 (battery 4: owner-config + order-grant legs — 56/56 mutations caught)
+
+Test-quality release — **no product-code changes** (rule files verified byte-identical after each of the 8 probes; `git restore` + `git diff --exit-code` per probe).
+
+- **Battery 4 — 8 mutations**: config-threshold LOWER bound, owner
+  distinctness, all_triggers registered-script leg, orders⇔trigger
+  equivalence, per-order grant check, parameter/input datum-match leg,
+  zero-batcher-fee leg, owner-action dispatch (all actions routed as Sweep).
+  **8/8 caught** — each of the 4 new tests flips exactly its own mutation;
+  the dispatch mutation flips 6 owner tests.
+- **4 new tests**: `owner_update_config_duplicate_owners_denied`,
+  `agent_spend_input_at_unregistered_script_denied`,
+  `agent_spend_orders_without_grant_denied`,
+  `agent_spend_parameter_datum_mismatch_refused`.
+- **Stale generator note fixed**: the `zero_outflow` differential scenario's
+  note still described the HISTORICAL mirror divergence ("mirror flags
+  NONPOSITIVE") after the mirror was fixed to skip zero deltas. Note
+  regenerated (verdict comments unchanged — the scenario is the parity probe:
+  both sides ACCEPT). `differential.test.ak` diff = 1 note line.
+- **Cumulative mutation program: 56/56 caught** (53 chain + 3 TS mirror)
+  across four batteries; 18 new tests + 1 false-reason fix total.
+- Complete file review this pass (cbor/domain-fuzz/jsonio/koios/minswap/types
+  suites, both generators, cli test matrix, koios provider): no product bugs;
+  every assertion meaningful (pinned goldens, hand-computed formula values,
+  deterministic fuzz, exhaustive truncation sweeps). `npm audit --omit=dev`:
+  0 vulnerabilities (dev-tree advisories = documented SECURITY.md state).
+- Counts: vault 56→**60**, contracts 121→**125**, grand total 237→**241**.
+  Docs synced (README, AGENTS, CONTRIBUTING, AUDIT_SCOPE, RFP-OUTLINE, ci.yml).
+- Version 0.3.17 → 0.3.18.
+
 ## [0.3.17] — 2026-12-20 (battery 3: entry plumbing + forbidden-action legs — 48/48 mutations caught)
 
 Test-quality release — **no product-code changes** (all rule files verified byte-identical after each of the 9 probes; `git restore` + `git diff --exit-code` per probe).

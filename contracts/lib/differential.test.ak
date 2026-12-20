@@ -427,7 +427,7 @@ test diff_boundary_fee_exact() {
   vault_spend(Some(VaultDatum.Allowance(allow)), AgentSpend, tx) == True
 }
 
-/// zero_outflow: 0 ADA outflow entry — mirror flags NONPOSITIVE; chain excludes delta==0 (no outflow). DIVERGENCE PROBE.
+/// zero_outflow: 0 ADA outflow entry — parity probe for the historical zero-outflow divergence: the mirror SKIPS zero deltas and the chain EXCLUDES delta==0 from accounting, so both ACCEPT.
 /// mirror verdict: OK → expect vault_spend == True
 test diff_zero_outflow() {
   let allow =
