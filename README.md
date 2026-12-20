@@ -17,10 +17,10 @@ AI agents can already *pay* for things on Cardano (x402, Masumi) — nobody has 
 
 | Layer | Evidence |
 |---|---|
-| Contracts (Aiken 1.1.24 / Plutus V3 / Conway) | **111/111 tests** — 49 vault rule-matrix (incl. E30 config-authenticity attack regressions + mutation-battery closure), 36 adapter placement rules (incl. all-11-variant mirror round-trip), 7 encoding-convention, **4 TS↔Aiken wire vectors**, **15 differential tests** (generated; 14 mirror↔chain verdict checks + 1 builder-legality proof that SDK-built order datums pass the adapter) |
+| Contracts (Aiken 1.1.24 / Plutus V3 / Conway) | **116/116 tests** — 53 vault rule-matrix (incl. E30 config-authenticity attack regressions + mutation-battery closure), 37 adapter placement rules (incl. all-11-variant mirror round-trip), 7 encoding-convention, **4 TS↔Aiken wire vectors**, **15 differential tests** (generated; 14 mirror↔chain verdict checks + 1 builder-legality proof that SDK-built order datums pass the adapter) |
 | Wire compatibility | TS-encoded datums decode through Aiken's **generated on-chain deserializer** to field-identical values (allowance, config, full Minswap order datum, redeemer) |
 | **Real-chain verification (OQ-2)** | **451/486 real mainnet Minswap V2 order datums decode field-identically + re-encode byte-identically** (5 step variants, 2 canceller types, expiry Some/None); 35 structurally foreign datums **fail closed**. Re-run: `scripts/verify-minswap-real-datums.mjs` |
-| SDK (TS) | **76/76 tests** — hand-rolled Plutus-Data CBOR codec pinned against Aiken golden vectors + CSL cross-checks + fuzz/boundary tests; datum codec, limit mirror, Minswap builder + AMM formula, jsonio round-trips, mocked-Koios provider tests, **domain fuzz (garbage/flip/truncation → clean-reject-or-stable)**, **end-to-end owner→agent flow** |
+| SDK (TS) | **77/77 tests** — hand-rolled Plutus-Data CBOR codec pinned against Aiken golden vectors + CSL cross-checks + fuzz/boundary tests; datum codec, limit mirror, Minswap builder + AMM formula, jsonio round-trips, mocked-Koios provider tests, **domain fuzz (garbage/flip/truncation → clean-reject-or-stable)**, **end-to-end owner→agent flow** |
 | CLI (`cav`) | **23/23 tests** — offline-first, `--json`, exit codes 0/1/2 (sibling convention), **crash-resistance fuzz (bad input never leaks a stack trace)** |
 | MCP server | **8/8 tests** — real-client handshake (InMemoryTransport), 4 tools, current `McpServer` API; **survives malformed JSON-RPC** |
 | Signer | **8/8 tests** — ed25519 primitives, 0600 storage, integrity + role validation, **CLI-key interop**, **key-file corruption rejection** |
@@ -71,7 +71,7 @@ Safety invariants (full list: SPEC §5): the vault owns every position the agent
 ## Repository map
 
 ```
-contracts/          Aiken: vault core, Minswap adapter, 111 tests, wire vectors
+contracts/          Aiken: vault core, Minswap adapter, 116 tests, wire vectors
 sdk/                TypeScript SDK (codec, types, limits, builder, provider)
 cli/                `cav` — offline-first owner/agent CLI
 mcp/                MCP server (4 tools, stdio)

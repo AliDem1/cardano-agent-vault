@@ -2,6 +2,39 @@
 
 All notable changes to this project. Format follows Keep-a-Changelog; the repo history is part of the audit trail.
 
+## [0.3.16] — 2026-12-20 (mutation batteries complete: 39/39 caught; mirror-boundary parity pinned)
+
+Test-quality release — **no product-code changes** (all rule files verified byte-identical after each of the 39 probes; `git restore` + `git diff --exit-code` per probe).
+
+- **Second mutation battery**: 21 mutations covering every rule the first left
+  unprobed — multiple-allowance inputs (vault + adapter), foreign inputs,
+  mint, treasury donation, co-signed order refusal + owner threshold, owner
+  threshold, config threshold UPPER bound, revoke multi-input, UpdateConfig
+  output requirement, canceller hash + variant, refund receiver, step
+  allowlist, expiry-required, order TTL, ADA≥batcher-fee — plus 3 TS-mirror
+  off-by-ones (`limits.ts`). First run: 15/21 caught → **6 real coverage
+  gaps**.
+- **Gaps closed with 6 new tests**: `owner_update_config_threshold_above_owners_denied`,
+  `owner_revoke_with_extra_inputs_denied`,
+  `agent_spend_at_tx_cap_exact_boundary_accepted`,
+  `agent_spend_window_cap_exact_boundary_accepted`,
+  `placement_two_allowance_inputs_refused`, and the SDK `boundary exactness`
+  test (== caps/fee pass clean; +1 flags TX_CAP/WINDOW_CAP/FEE).
+- **Extended re-run**: added 3 chain-side boundary mutations (`<=`→`<` on
+  tx cap / fee / window) — each flips both the new hand-written twin AND the
+  pre-existing generated `diff_boundary_*` parity tests. Final: **39/39
+  caught** (36 chain + 3 mirror).
+- **Lesson recorded as AGENTS.md invariant #17**: generated differential
+  tests FREEZE mirror verdicts at generation time — live TS-mirror mutations
+  cannot flip them; mirror logic needs live sdk tests (the boundary test is
+  that guard; it catches all three mirror off-by-ones).
+- Counts: vault 49→**53**, adapter 36→**37**, contracts 111→**116**, sdk
+  76→**77**, TS 115→**116**, grand total 226→**232**. Docs synced (README,
+  AGENTS, CONTRIBUTING, AUDIT_SCOPE, RFP-OUTLINE, ci.yml).
+- Full `npm run verify` green (116/116 + 116/116); fresh-clone sim + GitHub
+  CI re-run on push.
+- Version 0.3.15 → 0.3.16.
+
 ## [0.3.15] — 2026-12-20 (mutation battery 15/15 — one false-reason test fixed, three coverage gaps closed)
 
 Test-quality release — **no product-code changes** (every rule file verified byte-identical to 0.3.14 after each probe; `git restore` + `git diff --exit-code` per mutation).

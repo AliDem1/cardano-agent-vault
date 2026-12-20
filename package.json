@@ -1,6 +1,6 @@
 {
   "name": "cardano-agent-vault",
-  "version": "0.3.15",
+  "version": "0.3.16",
   "private": true,
   "description": "On-chain bounded-permission vaults for AI agents doing DeFi on Cardano — caps, allowlists and kill switches enforced by the ledger, not a server. Never holds owner keys.",
   "type": "module",

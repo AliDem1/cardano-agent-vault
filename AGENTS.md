@@ -10,7 +10,7 @@ contracts/                 Aiken project (compiler v1.1.24, stdlib v4.0.0, Plutu
   lib/vault_logic.ak       pure rule functions (validator is a thin shell)
   lib/minswap_types.ak     Minswap V2 mirror types (source: minswap-dex-v2@c3293ad types.ak)
   lib/minswap_rules.ak     adapter rules (pure) — validators/minswap_adapter.ak is the shell
-  lib/*.test.ak            111 tests incl. encoding conventions + wire vectors + E30 attack regressions + differential mirror↔chain
+  lib/*.test.ak            116 tests incl. encoding conventions + wire vectors + E30 attack regressions + differential mirror↔chain
   lib/wire_vectors.test.ak GENERATED — regenerate, never hand-edit (see below)
   lib/differential.test.ak GENERATED — mirror↔chain verdict tests; regenerate, never hand-edit
 sdk/src/                   cbor.ts (codec) · constr.ts (internal wire primitives) · types.ts · minswap.ts · limits.ts · jsonio.ts · providers/koios.ts
@@ -27,11 +27,11 @@ scripts/                   verify-minswap-real-datums.mjs — OQ-2 real-datum au
 
 ```bash
 npm install
-npm run contracts:check        # aiken check (111 tests) — fast, offline
+npm run contracts:check        # aiken check (116 tests) — fast, offline
 npm run contracts:build        # plutus.json blueprint
 npm run build --workspaces --if-present    # BEFORE typecheck: cli/mcp type resolution
 npm run typecheck --workspaces --if-present   # needs sdk/dist types (root build is topological)
-npm test --workspaces --if-present   # sdk 76 · cli 23 · mcp 8 · signer 8
+npm test --workspaces --if-present   # sdk 77 · cli 23 · mcp 8 · signer 8
 node --import tsx examples/dca-bot/plan-bot.mjs --ticks 3   # example smoke
 ```
 
@@ -43,7 +43,7 @@ After ANY change to sdk datum encoders or contracts/lib/types.ak or minswap_type
 
 ```bash
 cd sdk && node --import tsx scripts/gen-vectors.mts
-cd ../contracts && aiken check     # must stay 111/111 — green == TS bytes decode on-chain
+cd ../contracts && aiken check     # must stay 116/116 — green == TS bytes decode on-chain
 ```
 
 The generated file asserts TS-encoded fixtures decode through Aiken's **generated typed deserializer** (the on-chain path) to field-identical values. CI re-runs the generator and fails on diff (drift guard).
@@ -66,6 +66,7 @@ The generated file asserts TS-encoded fixtures decode through Aiken's **generate
 14. **Datum hash = blake2b-256(datum CBOR)** (32 bytes) — confirmed on real mainnet data, docs/VERIFIED_API_FACTS.md §OQ-2.
 15. **Trigger-token preservation (E31)**: the trigger cycle bounds ADA *and* every non-ADA asset of the spent trigger (aggregate at adapter-address outputs ≥ trigger qty). Never relax `all_trigger_assets_preserved` — tokens escaping a token-bearing trigger bypass allowance caps entirely. ADA-only triggers (the norm) are unaffected.
 16. **Test fixtures must match the tx**: the datum passed to `vault_spend` must EQUAL the allowance datum embedded in the tx inputs — a mismatch refuses via the input check and the test passes for the WRONG reason (false-reason `agent_spend_over_tx_cap`, found by the 0.3.15 mutation battery). Cap/window tests build the matching datum explicitly (see `agent_spend_over_window_cap`).
+17. **Generated diff tests FREEZE mirror verdicts**: `differential.test.ak` bakes TS-mirror verdicts in at generation time — a live mutation of `sdk/src/*` CANNOT flip them. Mirror logic needs LIVE sdk tests; the `boundary exactness` test (limits.test.ts) is the guard pinning cap/fee/window `<=` parity against the chain.
 
 ## Verification model
 

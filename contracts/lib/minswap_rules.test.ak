@@ -690,6 +690,33 @@ test placement_with_withdrawal_refused() {
   placement_ok(None, PlaceOrder, trigger_ref(), scenario_tx(Some(valid_order(swap_qty)), value, replacement, cfg, allow, withdrawal, ref_script)) == False
 }
 
+test placement_two_allowance_inputs_refused() {
+  // Exactly ONE input may carry an Allowance datum (mirrors the vault rule;
+  // a second allowance would let a tx anchor on the wrong accounting).
+  // Mutation-proven 0.3.16: accepting `[single, ..rest]` in single_allowance
+  // flips this test red (before it, the adapter-side multiplicity rule was
+  // untested).
+  let od = valid_order(swap_qty)
+  let tx = Transaction {
+    ..placeholder,
+    inputs: [
+      mk_input_at(vault_address(), from_lovelace(allow_ada), Some(VaultDatum.Allowance(base_allowance())), 0),
+      mk_input_at(adapter_address(), from_lovelace(trigger_lovelace), None, 2),
+      mk_input_at(vault_address(), from_lovelace(allow_ada), Some(VaultDatum.Allowance(base_allowance())), 3),
+    ],
+    reference_inputs: [
+      mk_input_at(vault_address(), from_lovelace(cfg_ada), Some(VaultDatum.Config(base_config())), 1),
+    ],
+    outputs: [
+      mk_order_output(od, valid_order_value(swap_qty), False),
+      mk_output_at(adapter_address(), from_lovelace(trigger_lovelace)),
+    ],
+    extra_signatories: [agent],
+    validity_range: interval.between(1_000, 2_000),
+  }
+  placement_ok(None, PlaceOrder, trigger_ref(), tx) == False
+}
+
 test placement_no_config_refused() {
   let value = None
   let replacement = True

@@ -164,3 +164,30 @@ test("projectedWindowSpent drops zero deltas", () => {
   const projected = projectedWindowSpent(a, new Map([[ADA_HEX, 0n]]));
   assert.deepEqual(projected, []);
 });
+test("boundary exactness: == caps/fee pass, +1 flags — 1:1 mirror-chain parity (mutation-proven 0.3.16)", () => {
+  // Chain rules are INCLUSIVE: tx_caps_ok `d.cap <= c`, fee `tx.fee <= max_fee`,
+  // window `already + d.cap <= w`. The mirror must flag ONLY strictly-over —
+  // any off-by-one on either side diverges from the validator. The exact case
+  // catches `>`-flips (T2); the +1 case catches `+1n` weakenings (T1/T3).
+  const allow = fixtureAllowance({
+    txCaps: [{ key: ADA, cap: 10_000_000n }],
+    windowCap: [{ key: ADA, cap: 20_000_000n }],
+    windowSpent: [{ key: ADA, cap: 10_000_000n }],
+    maxFee: 200_000n,
+  });
+  const exact = checkAgentSpend(
+    allow,
+    fixtureConfig(),
+    proposal({ outflows: new Map([[ADA_HEX, 10_000_000n]]), fee: 200_000n }),
+  );
+  assert.deepEqual(exact, []);
+  const over = checkAgentSpend(
+    allow,
+    fixtureConfig(),
+    proposal({ outflows: new Map([[ADA_HEX, 10_000_001n]]), fee: 200_001n }),
+  );
+  const c = codes(over);
+  assert.ok(c.includes("TX_CAP_EXCEEDED"));
+  assert.ok(c.includes("WINDOW_CAP_EXCEEDED"));
+  assert.ok(c.includes("FEE_CAP"));
+});

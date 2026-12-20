@@ -299,6 +299,30 @@ test agent_spend_invariant_tx_cap_above_window_denied() {
   vault_spend(Some(VaultDatum.Allowance(allow)), AgentSpend, tx) == False
 }
 
+test agent_spend_at_tx_cap_exact_boundary_accepted() {
+  // Spend EXACTLY the tx cap (5 ADA vs 5 ADA cap) → accepted: the rule is
+  // inclusive (`d.cap <= c`). Pins the chain-side boundary so an off-by-one
+  // mutation (`<` instead of `<=`) flips it red. Datum matches the tx input
+  // exactly (invariant #16).
+  let allow =
+    AllowanceDatum {
+      ..base_allowance([], base_grants()),
+      tx_caps: [ada_cap(5_000_000)],
+      window_cap: [ada_cap(100_000_000)],
+    }
+  let tx = std_tx(5_000_000, [agent], False, False, base_config(), [ada_cap(5_000_000)], [ada_cap(100_000_000)], 0)
+  vault_spend(Some(VaultDatum.Allowance(allow)), AgentSpend, tx)
+}
+
+test agent_spend_window_cap_exact_boundary_accepted() {
+  // prior 90 + spent 10 == window cap 100 EXACTLY → accepted: inclusive
+  // (`already + d.cap <= w`). Mutation-proven design 0.3.16: a strict `<`
+  // off-by-one flips this test red.
+  let allow = base_allowance([ada_cap(90_000_000)], base_grants())
+  let tx = std_tx(10_000_000, [agent], False, False, base_config(), [ada_cap(50_000_000)], [ada_cap(100_000_000)], 90_000_000)
+  vault_spend(Some(VaultDatum.Allowance(allow)), AgentSpend, tx)
+}
+
 test agent_spend_missing_cap_entry() {
   // ADA outflow with NO ADA cap entry → deny (Gendo rule: "no lovelace cap → reject").
   // Datum param matches the tx input exactly so the failure comes from the
@@ -619,6 +643,15 @@ test owner_update_config_invalid_threshold() {
   vault_spend(None, OwnerManage { action: UpdateConfig { config: bad } }, config_update_tx(bad)) == False
 }
 
+test owner_update_config_threshold_above_owners_denied() {
+  // threshold 2 with ONE owner violates 1 <= threshold <= len(owners).
+  // (invalid_threshold covers threshold 0 via the `>= 1` leg; THIS test pins
+  // the upper leg — mutation-proven 0.3.16: relaxing `threshold <= len`
+  // flips it red.)
+  let bad = ConfigDatum { ..base_config(), threshold: 2 }
+  vault_spend(None, OwnerManage { action: UpdateConfig { config: bad } }, config_update_tx(bad)) == False
+}
+
 test owner_update_config_missing_output() {
   let new_cfg = ConfigDatum { ..base_config(), paused: True }
   // no output carries the new config → deny
@@ -670,6 +703,18 @@ test owner_revoke_with_continuation_denied() {
 test owner_revoke_missing_signature() {
   let tx = Transaction { ..revoke_tx(False), extra_signatories: [] }
   let allow = base_allowance([], base_grants())
+  vault_spend(Some(VaultDatum.Allowance(allow)), OwnerManage { action: Revoke }, tx) == False
+}
+
+test owner_revoke_with_extra_inputs_denied() {
+  // Revoke must consume EXACTLY one input (the anchor allowance). An extra
+  // input → deny. Mutation-proven 0.3.16: weakening single_input to `>= 1`
+  // flips this test red (before it, the multi-input case was untested).
+  let allow = base_allowance([], base_grants())
+  let tx = Transaction {
+    ..revoke_tx(False),
+    inputs: [allowance_input(allow), mk_input(from_verification_key(owner1), from_lovelace(cfg_ada), None, 5)],
+  }
   vault_spend(Some(VaultDatum.Allowance(allow)), OwnerManage { action: Revoke }, tx) == False
 }
 
