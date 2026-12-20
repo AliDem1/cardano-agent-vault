@@ -246,9 +246,18 @@ test agent_spend_window_violation() {
 }
 
 test agent_spend_over_tx_cap() {
-  // spend 10 ADA against a 5 ADA tx cap
+  // spend 10 ADA against a 5 ADA tx cap. The datum passed to vault_spend MUST
+  // match the tx's embedded allowance datum exactly — otherwise the mismatch
+  // check refuses first and this test passes for the WRONG reason (found by
+  // the 0.3.15 mutation battery: disabling tx_caps_ok did NOT flip this test).
+  let allow =
+    AllowanceDatum {
+      ..base_allowance([], base_grants()),
+      tx_caps: [ada_cap(5_000_000)],
+      window_cap: [ada_cap(100_000_000)],
+    }
   let tx = std_tx(10_000_000, [agent], False, False, base_config(), [ada_cap(5_000_000)], [ada_cap(100_000_000)], 0)
-  vault_spend(simple_datum(), AgentSpend, tx) == False
+  vault_spend(Some(VaultDatum.Allowance(allow)), AgentSpend, tx) == False
 }
 
 test agent_spend_over_window_cap() {
@@ -262,6 +271,31 @@ test agent_spend_over_window_cap() {
       window_cap: [ada_cap(12_000_000)],
     }
   let tx = std_tx(10_000_000, [agent], False, False, base_config(), [ada_cap(10_000_000)], [ada_cap(12_000_000)], 5_000_000)
+  vault_spend(Some(VaultDatum.Allowance(allow)), AgentSpend, tx) == False
+}
+
+test agent_spend_window_start_violation() {
+  // LOWER bound of the window: the tx validity range must not start BEFORE
+  // window_start (the tx could otherwise execute outside the allowance
+  // window). Mutation-proven 0.3.15: flips when validity_within's lo_ok is
+  // disabled (before this test, nothing covered the lower bound).
+  let tx = Transaction { ..simple_tx(), validity_range: interval.between(500, 1_500) }
+  vault_spend(simple_datum(), AgentSpend, tx) == False
+}
+
+test agent_spend_invariant_tx_cap_above_window_denied() {
+  // Grant-time invariant RE-CHECKED at spend: a tx cap above the window cap
+  // (150 > 100 ADA) denies the spend even though 10 ADA fits both caps —
+  // missing window coverage = deny-by-default. Mutation-proven 0.3.15:
+  // flips when invariant_on_caps' coverage check is skipped (only the
+  // generated differential test covered it before).
+  let allow =
+    AllowanceDatum {
+      ..base_allowance([], base_grants()),
+      tx_caps: [ada_cap(150_000_000)],
+      window_cap: [ada_cap(100_000_000)],
+    }
+  let tx = std_tx(10_000_000, [agent], False, False, base_config(), [ada_cap(150_000_000)], [ada_cap(100_000_000)], 0)
   vault_spend(Some(VaultDatum.Allowance(allow)), AgentSpend, tx) == False
 }
 

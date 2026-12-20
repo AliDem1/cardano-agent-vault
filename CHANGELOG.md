@@ -2,6 +2,36 @@
 
 All notable changes to this project. Format follows Keep-a-Changelog; the repo history is part of the audit trail.
 
+## [0.3.15] — 2026-12-20 (mutation battery 15/15 — one false-reason test fixed, three coverage gaps closed)
+
+Test-quality release — **no product-code changes** (every rule file verified byte-identical to 0.3.14 after each probe; `git restore` + `git diff --exit-code` per mutation).
+
+- **New 15-mutation battery** over the rule matrix (window cap, tx cap, fee cap,
+  validity lower/upper bounds, withdrawal ban, tx→window invariant, revoke
+  shape, agent signature, pause, ADA replacement threshold, pool allowlist,
+  cancel-tip bound, quantity match, killable): **15/15 mutations caught** —
+  each flips ≥1 test. The generated differential tests flip in lockstep with
+  their hand-written twins (mirror↔chain parity has teeth).
+- **Fixed `agent_spend_over_tx_cap` — a false-reason test**: it passed
+  `simple_datum()` (50 ADA tx cap) against a tx embedding a 5 ADA cap, so the
+  refusal came from the datum-mismatch check, NOT the tx-cap rule (disabling
+  `tx_caps_ok` did not flip it). It now passes the matching datum, like its
+  `over_window_cap` sibling — and flips under mutation.
+- **Closed 3 coverage gaps** (mutations that previously flipped NOTHING):
+  `agent_spend_window_start_violation` (validity LOWER bound — the TS mirror
+  covered it, the chain suite did not),
+  `agent_spend_invariant_tx_cap_above_window_denied` (vault-side invariant;
+  previously only the generated differential test covered it),
+  `placement_trigger_partial_replacement_refused` (ADA replacement THRESHOLD —
+  `placement_trigger_not_replaced` has no adapter output, so it could not
+  distinguish `>= needed` from `>= 0`).
+- Counts: vault 47→**49**, adapter 35→**36**, contracts 108→**111**, grand
+  total 223→**226** (TS unchanged at 115). Docs synced (README, AGENTS,
+  CONTRIBUTING, AUDIT_SCOPE, RFP-OUTLINE, ci.yml).
+- AGENTS.md invariant **#16**: fixture datums passed to `vault_spend` must
+  equal the tx-embedded datum — mismatches refuse for the wrong reason.
+- Version 0.3.14 → 0.3.15.
+
 ## [0.3.14] — 2026-12-20 (TypeScript toolchain unified on 7.1.2 — 0.3.0's claimed adoption made real)
 
 Toolchain-consistency fix found in the production QA pass — no product-code or wire-format changes.

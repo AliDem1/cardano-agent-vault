@@ -652,6 +652,34 @@ test placement_trigger_not_replaced() {
   placement_ok(None, PlaceOrder, trigger_ref(), scenario_tx(Some(valid_order(swap_qty)), value, replacement, cfg, allow, withdrawal, ref_script)) == False
 }
 
+test placement_trigger_partial_replacement_refused() {
+  // ADA replacement THRESHOLD: the adapter-address replacement must carry AT
+  // LEAST the trigger's lovelace — a partial replacement (1.0 ADA against a
+  // 1.5 ADA trigger, remainder routed elsewhere) must refuse. Mutation-
+  // proven 0.3.15: flips when trigger_replaced's ADA comparison is weakened
+  // (placement_trigger_not_replaced has NO adapter output, so it cannot
+  // distinguish the threshold from "any adapter output").
+  let od = valid_order(swap_qty)
+  let tx = Transaction {
+    ..placeholder,
+    inputs: [
+      mk_input_at(vault_address(), from_lovelace(allow_ada), Some(VaultDatum.Allowance(base_allowance())), 0),
+      mk_input_at(adapter_address(), from_lovelace(trigger_lovelace), None, 2),
+    ],
+    reference_inputs: [
+      mk_input_at(vault_address(), from_lovelace(cfg_ada), Some(VaultDatum.Config(base_config())), 1),
+    ],
+    outputs: [
+      mk_order_output(od, valid_order_value(swap_qty), False),
+      mk_output_at(adapter_address(), from_lovelace(1_000_000)),
+      mk_output_at(from_verification_key(#"99"), from_lovelace(trigger_lovelace - 1_000_000)),
+    ],
+    extra_signatories: [agent],
+    validity_range: interval.between(1_000, 2_000),
+  }
+  placement_ok(None, PlaceOrder, trigger_ref(), tx) == False
+}
+
 test placement_with_withdrawal_refused() {
   let value = None
   let replacement = True
