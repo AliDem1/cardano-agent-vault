@@ -1,0 +1,58 @@
+name: 🐛 Bug report
+description: Something in the vault tooling does not work as documented.
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Fund-safety note:** if this bug could cause loss of funds, an unauthorized
+        spend, or a vault-rule bypass — do NOT open a public issue. Report privately
+        via SECURITY.md (draft security advisory).
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - contracts (Aiken validators)
+        - sdk (TypeScript)
+        - cli (cav)
+        - mcp server
+        - signer
+        - examples
+        - scripts
+        - docs
+        - ci / tooling
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version / commit
+      description: Release tag (e.g. v0.3.20) or commit SHA
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, what actually happened.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction steps
+      placeholder: |
+        1. Run `npm run dev -w cli -- ...`
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      value: |
+        - OS:
+        - Node: (`node --version`)
+        - Aiken: (`aiken --version`)

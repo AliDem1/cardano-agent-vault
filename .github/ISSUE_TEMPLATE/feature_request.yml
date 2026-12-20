@@ -1,0 +1,29 @@
+name: 💡 Feature request
+description: Propose an improvement to the vault tooling.
+title: "[feat] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / motivation
+      description: What are you trying to do, and what blocks you?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope check
+      options:
+        - label: This does not require owner-key custody (out of scope by design — the vault never holds owner keys)
+        - label: I checked SPEC.md / the roadmap — this is not already planned
