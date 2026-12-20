@@ -1,5 +1,9 @@
 # cardano-agent-vault
 
+[![CI](https://github.com/AliDem1/cardano-agent-vault/actions/workflows/ci.yml/badge.svg)](https://github.com/AliDem1/cardano-agent-vault/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/AliDem1/cardano-agent-vault)](https://github.com/AliDem1/cardano-agent-vault/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 > On-chain bounded-permission vaults for AI agents (and teams) doing DeFi on Cardano.
 > The owner keeps the keys and a kill switch; the agent gets scoped allowances; **the ledger — not a server — rejects everything outside the rules.**
 
@@ -27,6 +31,8 @@ AI agents can already *pay* for things on Cardano (x402, Masumi) — nobody has 
 | Encoding ground truth | **Bool = Constr(1/0,[]) — NOT f4/f5**; Aiken Option inverted (Some=Constr 0); compact constr tags (alt<7 → 121+alt; else 1280+alt−7) — all verified against CSL + Aiken, documented in [docs/VERIFIED_API_FACTS.md](docs/VERIFIED_API_FACTS.md) |
 
 ## Quickstart
+
+No npm registry needed — everything builds from source (`npm` here is only the local dev toolchain; Node ≥ 22):
 
 ```bash
 npm install
