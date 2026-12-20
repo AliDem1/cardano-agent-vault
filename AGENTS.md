@@ -10,7 +10,7 @@ contracts/                 Aiken project (compiler v1.1.24, stdlib v4.0.0, Plutu
   lib/vault_logic.ak       pure rule functions (validator is a thin shell)
   lib/minswap_types.ak     Minswap V2 mirror types (source: minswap-dex-v2@c3293ad types.ak)
   lib/minswap_rules.ak     adapter rules (pure) — validators/minswap_adapter.ak is the shell
-  lib/*.test.ak            125 tests incl. encoding conventions + wire vectors + E30 attack regressions + differential mirror↔chain
+  lib/*.test.ak            126 tests incl. encoding conventions + wire vectors + E30 attack regressions + differential mirror↔chain
   lib/wire_vectors.test.ak GENERATED — regenerate, never hand-edit (see below)
   lib/differential.test.ak GENERATED — mirror↔chain verdict tests; regenerate, never hand-edit
 sdk/src/                   cbor.ts (codec) · constr.ts (internal wire primitives) · types.ts · minswap.ts · limits.ts · jsonio.ts · providers/koios.ts
@@ -27,7 +27,7 @@ scripts/                   verify-minswap-real-datums.mjs — OQ-2 real-datum au
 
 ```bash
 npm install
-npm run contracts:check        # aiken check (125 tests) — fast, offline
+npm run contracts:check        # aiken check (126 tests) — fast, offline
 npm run contracts:build        # plutus.json blueprint
 npm run build --workspaces --if-present    # BEFORE typecheck: cli/mcp type resolution
 npm run typecheck --workspaces --if-present   # needs sdk/dist types (root build is topological)
@@ -43,7 +43,7 @@ After ANY change to sdk datum encoders or contracts/lib/types.ak or minswap_type
 
 ```bash
 cd sdk && node --import tsx scripts/gen-vectors.mts
-cd ../contracts && aiken check     # must stay 125/125 — green == TS bytes decode on-chain
+cd ../contracts && aiken check     # must stay 126/126 — green == TS bytes decode on-chain
 ```
 
 The generated file asserts TS-encoded fixtures decode through Aiken's **generated typed deserializer** (the on-chain path) to field-identical values. CI re-runs the generator and fails on diff (drift guard).
@@ -70,8 +70,9 @@ The generated file asserts TS-encoded fixtures decode through Aiken's **generate
 
 ## Verification model
 
+- **Bin exec bit**: `tsc` emits `dist/index.js` WITHOUT +x — cli's `postbuild` chmods it to 0755. Without this, `node_modules/.bin/cav` dies with "permission denied" after every rebuild (found in the 0.3.19 pass; pinned by `smoke:bin` in verify + CI).
 - **Toolchain pin**: the compiler MUST be Aiken **1.1.24** (workspace devDependency → `node_modules/.bin/aiken`; npm scripts resolve it automatically). A stale global install earlier on PATH (observed: `~/.aiken/bin/aiken` v1.1.19) fails `aiken check` with a **silent exit 1 and no error output** — if check exits nonzero with no diagnostics, run `aiken --version` first.
-- **CI is the source of truth** (offline suites only): contracts check/build → wire-vector + differential drift guards → build → typecheck (src + test) → workspace tests. **`npm run verify` runs the same checks locally** (it calls `npm run drift` for the two generated-file guards), so what passes locally passes in CI. Live suites (devnet/preprod) run locally/by milestone — they need infrastructure and rate-limited endpoints.
+- **CI is the source of truth** (offline suites only): contracts check/build → wire-vector + differential drift guards → build → CLI bin smoke (`smoke:bin`: `cav --version` proves the postbuild exec bit + workspace resolution) → typecheck (src + test) → workspace tests. **`npm run verify` runs the same checks locally** (it calls `npm run drift` for the two generated-file guards), so what passes locally passes in CI. Live suites (devnet/preprod) run locally/by milestone — they need infrastructure and rate-limited endpoints.
 - Docs-only pushes: `[skip ci]` in the commit message.
 - **Never hand-type generated files.** Regenerate wire vectors with the script; re-read after any push-based file update and verify blob SHA == `git hash-object`.
 

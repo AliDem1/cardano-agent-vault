@@ -448,6 +448,26 @@ test agent_spend_parameter_datum_mismatch_refused() {
   vault_spend(simple_datum(), AgentSpend, tx) == False
 }
 
+test agent_spend_continuation_at_wrong_address_denied() {
+  // The continuation (allowance output carrying the post-spend datum) MUST
+  // sit at the vault's canonical address. An allowance-datum output routed
+  // elsewhere → the accounting leg denies. Mutation-proven 0.3.19: dropping
+  // the at_vault check flips this red (the leg was untested — every other
+  // cont_ok leg has a dedicated mutation).
+  let allow = base_allowance([], base_grants())
+  let tx = Transaction {
+    ..placeholder,
+    inputs: [mk_input(vault_address(), from_lovelace(in_ada), Some(VaultDatum.Allowance(allow)), 0)],
+    reference_inputs: [config_ref(base_config())],
+    outputs: [
+      mk_output(from_verification_key(owner1), from_lovelace(in_ada - 10_000_000), Some(VaultDatum.Allowance(base_allowance([ada_cap(10_000_000)], base_grants())))),
+    ],
+    extra_signatories: [agent],
+    validity_range: interval.between(1_000, 2_000),
+  }
+  vault_spend(Some(VaultDatum.Allowance(allow)), AgentSpend, tx) == False
+}
+
 test agent_spend_with_mint() {
   let tx = Transaction { ..simple_tx(), mint: from_asset(#"ff", #"", 1) }
   vault_spend(simple_datum(), AgentSpend, tx) == False

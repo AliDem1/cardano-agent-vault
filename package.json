@@ -1,6 +1,6 @@
 {
   "name": "cardano-agent-vault",
-  "version": "0.3.18",
+  "version": "0.3.19",
   "private": true,
   "description": "On-chain bounded-permission vaults for AI agents doing DeFi on Cardano — caps, allowlists and kill switches enforced by the ledger, not a server. Never holds owner keys.",
   "type": "module",
@@ -43,7 +43,8 @@
     "build": "npm run build --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
     "drift": "node --import tsx sdk/scripts/gen-vectors.mts && git diff --exit-code contracts/lib/wire_vectors.test.ak && node --import tsx scripts/gen-differential-tests.mts && git diff --exit-code contracts/lib/differential.test.ak",
-    "verify": "npm run contracts:check && npm run contracts:build && npm run drift && npm run build && npm run typecheck && npm test"
+    "smoke:bin": "node_modules/.bin/cav --version",
+    "verify": "npm run contracts:check && npm run contracts:build && npm run drift && npm run build && npm run smoke:bin && npm run typecheck && npm test"
   },
   "devDependencies": {
     "@aiken-lang/aiken": "1.1.24",

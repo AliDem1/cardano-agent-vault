@@ -2,6 +2,33 @@
 
 All notable changes to this project. Format follows Keep-a-Changelog; the repo history is part of the audit trail.
 
+## [0.3.19] — 2026-12-20 (battery 5 + the `cav` bin exec-bit fix — 61/61 mutations caught)
+
+- **FIXED (real defect, found by live bin smoke)**: `node_modules/.bin/cav`
+  died with "permission denied" — `tsc` emits `dist/index.js` **without the
+  exec bit**, and npm only chmods the bin target at install time, so EVERY
+  rebuild silently broke the shipped CLI entry point. Fix: cli `postbuild`
+  chmods `dist/index.js` to 0755 (cross-platform via node). Pinned
+  end-to-end: new `smoke:bin` script (`cav --version`) runs in local verify
+  AND as a CI step after Build (local==CI invariant kept). Verified:
+  `dist/index.js` 755, `cav --version` → 0.3.18…0.3.19, exit 0.
+- **Battery 5 — 5 mutations**: continuation-address leg (the last untested
+  `cont_ok` leg — new test `agent_spend_continuation_at_wrong_address_denied`
+  flips it), accounting leg (flips 16 tests), empty-orders leg,
+  reference-script ban, order-lookup field. **5/5 caught**; reverts
+  byte-identical.
+- **Cumulative mutation program: 61/61 caught** (58 chain + 3 TS mirror)
+  across five batteries; 19 new tests + 1 false-reason fix total.
+- **Live evidence this pass**: MCP server stdio session OUTSIDE the test
+  harness (initialize → serverInfo v0.3.19, tools/list → 4 tools, tool call →
+  valid envelope); OQ-2 real-datum re-run on live mainnet → `pass: true`
+  (451/486 field-identical, 35 fail closed, 0 unstable, 0 throws);
+  markdown link audit: 11/11 internal links resolve; `npm audit --omit=dev`:
+  0 vulnerabilities.
+- Counts: vault 60→**61**, contracts 125→**126**, grand total 241→**242**.
+  Docs synced (README, AGENTS, CONTRIBUTING, AUDIT_SCOPE, RFP-OUTLINE, ci.yml).
+- Version 0.3.18 → 0.3.19.
+
 ## [0.3.18] — 2026-12-20 (battery 4: owner-config + order-grant legs — 56/56 mutations caught)
 
 Test-quality release — **no product-code changes** (rule files verified byte-identical after each of the 8 probes; `git restore` + `git diff --exit-code` per probe).
