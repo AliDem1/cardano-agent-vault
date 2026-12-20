@@ -2,6 +2,28 @@
 
 All notable changes to this project. Format follows Keep-a-Changelog; the repo history is part of the audit trail.
 
+## [0.3.20] — 2026-12-20 (cav bin LINKING fix — committed launcher; fresh-clone CI red → green)
+
+- **Fixed (root cause; found by the fresh-clone sim against pushed v0.3.19 —
+  its CI went red at the new smoke step)**: npm creates `node_modules/.bin`
+  symlinks at INSTALL time and **silently skips bin targets that do not
+  exist yet** — it never re-links them later. v0.3.19 pointed `bin` at
+  `dist/index.js`; a fresh clone runs `npm install` BEFORE `npm run build`,
+  so `.bin/cav` was never created → `smoke:bin` exited 127. The local repo
+  masked this (stale link from an install when dist already existed) —
+  exactly the class of bug fresh-clone sims exist to catch.
+- **Fix**: committed exec-bit launcher `cli/bin/cav.js` (git stores the
+  exec bit; the link is therefore always created at install). It defers to
+  `dist/index.js` at run time and prints a clean error + exit 2 when the
+  build hasn't run (verified live). `bin` → `bin/cav.js`; `files` += `bin`;
+  the 0.3.19 `postbuild` chmod is REMOVED (dead mechanism — the launcher
+  imports dist, so the dist exec bit is irrelevant). `npm pack` includes the
+  launcher ✓.
+- AGENTS.md gotcha rewritten with the real lesson (bin-linking semantics).
+- Test counts unchanged (contracts 126 + TS 116 = 242); version 0.3.19 → 0.3.20.
+- Evidence: local verify EXIT 0 (incl. `smoke:bin`); pre-push local clone sim
+  green; fresh clone from GitHub + CI green on push (see the release notes).
+
 ## [0.3.19] — 2026-12-20 (battery 5 + the `cav` bin exec-bit fix — 61/61 mutations caught)
 
 - **FIXED (real defect, found by live bin smoke)**: `node_modules/.bin/cav`

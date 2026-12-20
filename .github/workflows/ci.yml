@@ -38,7 +38,7 @@ jobs:
       - name: Build (all workspaces — dist must compile; topological order so cli/mcp resolve the SDK's dist types)
         run: npm run build --workspaces --if-present
 
-      - name: CLI bin smoke (cav --version — postbuild exec bit + workspace resolution)
+      - name: CLI bin smoke (cav --version — bin link + launcher + workspace resolution)
         run: npm run smoke:bin
 
       - name: Typecheck (all workspaces — runs after build; workspace SDK resolution needs sdk/dist types)
