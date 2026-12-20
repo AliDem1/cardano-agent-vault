@@ -26,6 +26,17 @@ Toolchain-consistency fix found in the production QA pass — no product-code or
   @modelcontextprotocol/sdk 1.32.3, commander 15.1.0, zod 4.6.7, blakejs 1.2.1
   — all npm-latest. @types/node stays on the 22.x line (22.20.8) matching the
   Node 22 runtime (0.3.0 decision; engines >=22).
+- **OQ-2 live re-verification on mainnet (2026-12-20)**:
+  `scripts/verify-minswap-real-datums.mjs` → `pass: true` — 450/485 real order
+  datums decode field-identically, 35 structurally foreign **fail closed**,
+  0 unstable re-encodes, 0 unexpected throws (totals moved 486→485 with the
+  live UTxO set; the first run hit a transient 15s Koios timeout, the rerun
+  passed clean).
+- Live smokes: dca-bot example plan (exit 0, no keys/network/funds), CLI
+  `build-order` in all three modes (basic / AMM-formula / `--all` — valid CBOR,
+  fields hand-checked), `keys generate` (mode 0600), `blueprint-info` (v0.3.14
+  script hashes). Fresh clone **from GitHub** at v0.3.14: full verify green on
+  TS 7.1.2. GitHub CI green on both the main and tag pushes.
 - Version 0.3.13 → 0.3.14.
 
 ## [0.3.13] — 2026-12-20 (E31 multi-asset regression coverage)
