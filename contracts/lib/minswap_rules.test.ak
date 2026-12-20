@@ -680,6 +680,54 @@ test placement_trigger_partial_replacement_refused() {
   placement_ok(None, PlaceOrder, trigger_ref(), tx) == False
 }
 
+test placement_trigger_at_non_script_address_refused() {
+  // The trigger must live at the ADAPTER's script address — trigger_with_hash
+  // re-checks the payment credential even though the ledger only runs this
+  // validator for script inputs. A key-hash-addressed "trigger" → refuse.
+  // Mutation-proven 0.3.17: accepting non-script credentials flips it red.
+  let od = valid_order(swap_qty)
+  let tx = Transaction {
+    ..placeholder,
+    inputs: [
+      mk_input_at(vault_address(), from_lovelace(allow_ada), Some(VaultDatum.Allowance(base_allowance())), 0),
+      mk_input_at(from_verification_key(#"99"), from_lovelace(trigger_lovelace), None, 2),
+    ],
+    reference_inputs: [
+      mk_input_at(vault_address(), from_lovelace(cfg_ada), Some(VaultDatum.Config(base_config())), 1),
+    ],
+    outputs: [
+      mk_order_output(od, valid_order_value(swap_qty), False),
+      mk_output_at(adapter_address(), from_lovelace(trigger_lovelace)),
+    ],
+    extra_signatories: [agent],
+    validity_range: interval.between(1_000, 2_000),
+  }
+  placement_ok(None, PlaceOrder, trigger_ref(), tx) == False
+}
+
+test placement_trigger_reference_mismatch_refused() {
+  // The ledger-provided output reference must POINT AT an actual tx input.
+  // Trigger sits at idx 5 while the reference says idx 2 → refuse.
+  let od = valid_order(swap_qty)
+  let tx = Transaction {
+    ..placeholder,
+    inputs: [
+      mk_input_at(vault_address(), from_lovelace(allow_ada), Some(VaultDatum.Allowance(base_allowance())), 0),
+      mk_input_at(adapter_address(), from_lovelace(trigger_lovelace), None, 5),
+    ],
+    reference_inputs: [
+      mk_input_at(vault_address(), from_lovelace(cfg_ada), Some(VaultDatum.Config(base_config())), 1),
+    ],
+    outputs: [
+      mk_order_output(od, valid_order_value(swap_qty), False),
+      mk_output_at(adapter_address(), from_lovelace(trigger_lovelace)),
+    ],
+    extra_signatories: [agent],
+    validity_range: interval.between(1_000, 2_000),
+  }
+  placement_ok(None, PlaceOrder, trigger_ref(), tx) == False
+}
+
 test placement_with_withdrawal_refused() {
   let value = None
   let replacement = True

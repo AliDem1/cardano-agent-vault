@@ -1,6 +1,6 @@
 {
   "name": "cardano-agent-vault-sdk",
-  "version": "0.3.16",
+  "version": "0.3.17",
   "description": "TypeScript SDK for cardano-agent-vault: Aiken-convention CBOR codec, datum types, offline limit validation, Minswap V2 order building",
   "type": "module",
   "license": "MIT",

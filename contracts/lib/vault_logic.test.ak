@@ -13,6 +13,8 @@ use aiken/cbor.{deserialise, serialise}
 use aiken/collection/list
 use aiken/interval
 use cardano/address.{Address, from_script, from_verification_key, Script}
+use cardano/certificate.{Certificate}
+use cardano/governance.{GovernanceAction, GovernanceActionId, ProposalProcedure, Voter, Vote}
 use cardano/assets.{
   AssetName, PolicyId, Assets, ada_asset_name, ada_policy_id, add, from_asset, from_lovelace,
 }
@@ -398,6 +400,46 @@ test agent_spend_with_withdrawal() {
 test agent_spend_with_treasury_donation() {
   // no_forbidden_actions covers treasury_donation too (Conway field)
   let tx = Transaction { ..simple_tx(), treasury_donation: Some(1_000) }
+  vault_spend(simple_datum(), AgentSpend, tx) == False
+}
+
+test agent_spend_with_certificate() {
+  // no_forbidden_actions rejects a tx carrying a governance certificate.
+  // (0.3.17: the certs/proposals/votes legs were untested — the stdlib makes
+  // minimal fixtures easy: RetireStakePool + NicePoll + Vote.No.)
+  let tx = Transaction {
+    ..simple_tx(),
+    certificates: [Certificate.RetireStakePool { stake_pool: #"dd", at_epoch: 1 }],
+  }
+  vault_spend(simple_datum(), AgentSpend, tx) == False
+}
+
+test agent_spend_with_proposal_procedure() {
+  // no_forbidden_actions rejects a tx carrying a governance proposal.
+  let tx = Transaction {
+    ..simple_tx(),
+    proposal_procedures: [
+      ProposalProcedure {
+        deposit: 1_000_000,
+        return_address: Script(#"dd"),
+        governance_action: GovernanceAction.NicePoll,
+      },
+    ],
+  }
+  vault_spend(simple_datum(), AgentSpend, tx) == False
+}
+
+test agent_spend_with_vote() {
+  // no_forbidden_actions rejects a tx carrying a governance vote.
+  let tx = Transaction {
+    ..simple_tx(),
+    votes: [
+      Pair(
+        Voter.StakePool(#"aa"),
+        [Pair(GovernanceActionId { transaction: txid, proposal_procedure: 0 }, Vote.No)],
+      ),
+    ],
+  }
   vault_spend(simple_datum(), AgentSpend, tx) == False
 }
 

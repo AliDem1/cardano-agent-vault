@@ -2,6 +2,33 @@
 
 All notable changes to this project. Format follows Keep-a-Changelog; the repo history is part of the audit trail.
 
+## [0.3.17] — 2026-12-20 (battery 3: entry plumbing + forbidden-action legs — 48/48 mutations caught)
+
+Test-quality release — **no product-code changes** (all rule files verified byte-identical after each of the 9 probes; `git restore` + `git diff --exit-code` per probe).
+
+- **Battery 3 — 9 mutations** covering the last unprobed rules: trigger
+  datum gate, trigger script-credential requirement, config-reference
+  multiplicity, redeemer-dispatch cosign flag BOTH directions, owner-anchor
+  multiplicity, and the three forbidden-action legs that had no fixtures
+  (certificates, proposal procedures, votes). **9/9 caught** — the
+  plain-agent-as-co-signed mutation flips 11 tests including every positive
+  control and 5 differential twins.
+- **5 new tests**: `agent_spend_with_certificate`,
+  `agent_spend_with_proposal_procedure`, `agent_spend_with_vote` (minimal
+  stdlib fixtures: `RetireStakePool`, `NicePoll`, `Vote.No`),
+  `placement_trigger_at_non_script_address_refused`,
+  `placement_trigger_reference_mismatch_refused`.
+- **Cumulative mutation program: 48/48 caught** (45 chain + 3 TS mirror)
+  across three batteries; 14 new tests + 1 false-reason fix total.
+- Full-file review this pass (mcp/signer/e2e/key-integration tests,
+  plan-bot example, real-datums script, all sdk/cli/mcp/signer sources,
+  validators, schema files): no product bugs; `npm pack --dry-run` clean
+  for all four workspaces (sdk 30.9 kB · cli 8.4 · mcp 6.4 · signer 4.0).
+- Counts: vault 53→**56**, adapter 37→**39**, contracts 116→**121**, grand
+  total 232→**237**. Docs synced (README, AGENTS, CONTRIBUTING,
+  AUDIT_SCOPE, RFP-OUTLINE, ci.yml).
+- Version 0.3.16 → 0.3.17.
+
 ## [0.3.16] — 2026-12-20 (mutation batteries complete: 39/39 caught; mirror-boundary parity pinned)
 
 Test-quality release — **no product-code changes** (all rule files verified byte-identical after each of the 39 probes; `git restore` + `git diff --exit-code` per probe).
