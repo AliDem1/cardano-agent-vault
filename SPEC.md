@@ -413,7 +413,7 @@ Synthesis of RESEARCH.md §12–13 (verified 2026-12-19). **Exists** = shipped t
 | blakejs | 1.2.1 | BLAKE2b-224 key hashing (tx-doctor-proven; avoids native sodium) |
 | @modelcontextprotocol/sdk | 1.32.3 | MCP server |
 | commander | 15.1.0 | CLI |
-| typescript | **^5.5 — deliberately not 7.x** | TS 7.1.2 is npm-latest but the native rewrite is unproven in this stack (tx-doctor SPEC §6.6 decision) |
+| typescript | **7.1.2 — root + all workspaces unified (0.3.14)** | The 0.3.0 bump only touched the root devDependency (workspaces stayed ^5.5.0 → actual typechecks ran 5.9.3); now unified on npm-latest and full-suite-verified. TS 7 requires explicit `"types": ["node"]` in tsconfig.base.json — it does NOT auto-include @types |
 | tsx / tests | tsx 4.23.16 · `node --import tsx --test` | sibling convention — **no vitest** |
 | Minswap V2 | repo frozen at `c3293ad` (v2.0.0 official release, 2024-07-10) | verified 2026-12-19: no commits since — schema refs stable |
 

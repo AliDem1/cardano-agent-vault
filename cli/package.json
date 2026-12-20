@@ -1,6 +1,6 @@
 {
   "name": "cardano-agent-vault-cli",
-  "version": "0.3.13",
+  "version": "0.3.14",
   "description": "Owner/agent CLI for cardano-agent-vault \u2014 vault lifecycle, offline limit checks, order building (agent-ready JSON, stable exit codes)",
   "type": "module",
   "license": "MIT",
@@ -41,6 +41,6 @@
   "devDependencies": {
     "@types/node": "^22.10.0",
     "tsx": "^4.23.16",
-    "typescript": "^5.5.0"
+    "typescript": "^7.1.2"
   }
 }

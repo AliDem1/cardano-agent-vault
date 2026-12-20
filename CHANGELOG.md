@@ -2,6 +2,32 @@
 
 All notable changes to this project. Format follows Keep-a-Changelog; the repo history is part of the audit trail.
 
+## [0.3.14] — 2026-12-20 (TypeScript toolchain unified on 7.1.2 — 0.3.0's claimed adoption made real)
+
+Toolchain-consistency fix found in the production QA pass — no product-code or wire-format changes.
+
+- **Found**: 0.3.0 claimed "TypeScript 5.9.3 → 7.1.2 (full typecheck/build/test
+  verification before adoption)", but only the ROOT devDependency was bumped —
+  all four workspaces still declared `^5.5.0` and resolved to nested 5.9.3, so
+  every build/typecheck actually ran **5.9.3**; TS 7 was never exercised.
+  SPEC.md still carried the pre-0.3.0 "deliberately not 7.x" row.
+- **Fixed**: root + all workspaces unified on `typescript ^7.1.2` (single
+  hoisted compiler; `npm ls typescript` = 7.1.2 deduped everywhere). TS 7 (the
+  native compiler) does NOT auto-include `@types/node` — added explicit
+  `"types": ["node"]` to `tsconfig.base.json` (symptom: TS2304/TS2591 waves on
+  `fetch`/`process`/`URL`/`node:*` globals; the error text prescribes the fix).
+- **Verified**: full `npm run verify` green ON 7.1.2 — contracts 108/108,
+  TS 115/115 (build + typecheck of src AND tests in all four workspaces),
+  both drift guards clean. GitHub CI re-runs the same set on the pushed commit.
+- SPEC.md dependency table updated (typescript row now: 7.1.2 unified +
+  `types:["node"]` requirement); this entry corrects the 0.3.0 record (history
+  left verbatim).
+- Dependency freshness re-checked 2026-12-20: aiken 1.1.24, tsx 4.23.16,
+  @modelcontextprotocol/sdk 1.32.3, commander 15.1.0, zod 4.6.7, blakejs 1.2.1
+  — all npm-latest. @types/node stays on the 22.x line (22.20.8) matching the
+  Node 22 runtime (0.3.0 decision; engines >=22).
+- Version 0.3.13 → 0.3.14.
+
 ## [0.3.13] — 2026-12-20 (E31 multi-asset regression coverage)
 
 Test-coverage + docs only — no product-code changes (`minswap_rules.ak` is byte-identical to 0.3.12).
