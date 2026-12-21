@@ -250,7 +250,7 @@ decode with the frozen-release mirror → re-encode and compare.
   state (the victim allowance datum) — hence `AllowanceDatum.config_ref`.
 - **Reference-input identity is on-chain visible**: Aiken `Transaction.reference_inputs`
   is `List<Input>`; each carries `output_reference: OutputReference { transaction_id,
-  output_index }` — the pin compares directly against these fields (stdlib v3.0.0).
+  output_index }` — the pin compares directly against these fields (stdlib v4.0.0).
 - **`Hash<alg, T> = ByteArray`** (aiken/crypto.ak type alias) — tx ids compare
   equal to plain ByteArrays; the datum field is a plain `ByteArray`.
 - **Owner authority anchored to an allowance input**: owner actions require exactly
